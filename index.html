@@ -144,7 +144,7 @@ footer{text-align:center;color:#534858;font-size:13px;padding-top:22px}
       <div class="pad">
         <button id="keyboard" class="primary"><i data-icon="keyboard"></i>敲键盘 <small>+1 块</small></button>
         <div class="hint center">点击或聚焦后按键，每次赚 1 块</div>
-        <div class="hardware"><i data-icon="gpu"></i><div><b>二手显卡</b><div class="hint">每张每秒读 1 页</div></div>
+        <div class="hardware"><i data-icon="gpu"></i><div><b>二手显卡</b><div class="hint">每张每 6 秒读 1 页</div></div>
         <button id="btn-buy-card" aria-label="买一张二手显卡">买显卡 <strong id="card-price">20</strong> 块</button></div>
         <div id="card-list" class="hint"></div>
       </div>
@@ -170,7 +170,7 @@ footer{text-align:center;color:#534858;font-size:13px;padding-top:22px}
         <div id="train-progress"><div></div></div>
         <div id="train-status" class="hint"></div>
         <div id="train-babble" class="hint" style="min-height:1.4em"></div>
-        <div class="row"><button id="btn-train" class="primary">▶ 开始训练 · 20 秒</button><button id="btn-publish">发布新版本</button></div>
+        <div class="row"><button id="btn-train" class="primary">▶ 开始训练</button><button id="btn-publish">发布新版本</button></div>
         <div class="versionbar"><span>试吃 / 接单</span><div id="versions"></div></div>
       </div>
     </section>
@@ -652,13 +652,15 @@ function buyCorpus(src, quality) {
 }
 
 /* ================= 训练 ================= */
-let training = null; // {left, total, plan:[pageId...]}
+let training = null; // {left, total, plan:[pageId...], perSec, elapsed}
 
 function startTrain() {
   if (training) return;
   if (idleCards() <= 0) { toast("没有空闲显卡"); return; }
   if (S.inventory.length === 0) { toast("没有语料，仓鼠无书可读"); return; }
-  const pages = idleCards() * 10; // 每卡每秒 1 页 × 10 秒
+  const pages = S.inventory.length; // 目标：把库存读一遍
+  const cards = idleCards();
+  const batches = Math.ceil(pages / cards);
   const plan = [];
   const unread = S.inventory.filter(pid => !(S.reads[pid] > 0));
   const pool = [...unread];
@@ -671,15 +673,16 @@ function startTrain() {
       plan.push(S.inventory[i % S.inventory.length]); i++;
     }
   }
-  training = { left: 20, total: 20, plan, perSec: Math.ceil(pages / 10) };
-  log(`开训：${idleCards()} 张卡，预计读 ${pages} 页（新页 ${unread.length}）。`);
+  training = { left: batches * 6, total: batches * 6, plan, perSec: cards, elapsed: 0 };
+  log(`开训：${cards} 张卡读 ${pages} 页（新页 ${unread.length}），预计 ${batches * 6} 秒。`);
   render();
 }
 function trainTick() {
   if (!training) return;
   training.left -= 1;
-  /* 二手显卡的自觉：每 2 秒读一批 */
-  if (training.left % 2 === 1) {
+  training.elapsed = (training.elapsed || 0) + 1;
+  /* 二手显卡的自觉：每 6 秒读一批 */
+  if (training.elapsed % 6 === 1) {
     const batch = training.plan.splice(0, training.perSec);
     for (const pid of batch) S.reads[pid] = (S.reads[pid] || 0) + 1;
   }
@@ -1073,7 +1076,7 @@ function render() {
   if (training) {
     prog.style.width = ((training.total - training.left) / training.total * 100) + "%";
     document.getElementById("train-status").textContent =
-      `训练中：剩 ${training.left} 秒，每 2 秒读 ${training.perSec} 页`;
+      `训练中：剩 ${training.left} 秒，每 6 秒读 ${training.perSec} 页`;
     /* 训练时实时呓语：看着它从乱码一路说到完整 */
     if (totalReads(S.reads) > 0) {
       const r = compose(S.reads, "hello", training.left * 7919 + 1);
@@ -1084,8 +1087,15 @@ function render() {
     babble.textContent = "";
     document.getElementById("train-status").textContent = !S.cards ? "先买一张二手显卡，再挑一包语料。" : !S.inventory.length ? "给仓鼠买点书，就能开训了。" : !idleCards() ? "显卡都在接单中。" : `准备就绪 · 将使用全部 ${idleCards()} 张空闲显卡`;
   }
-  document.getElementById("btn-train").disabled =
-    !!training || idleCards() <= 0 || S.inventory.length === 0;
+  const btnTrain = document.getElementById("btn-train");
+  if (training) {
+    btnTrain.textContent = "■ 停止训练";
+    btnTrain.disabled = false;
+  } else {
+    const secs = S.inventory.length && idleCards() ? Math.ceil(S.inventory.length / idleCards()) * 6 : 0;
+    btnTrain.textContent = secs ? `▶ 开始训练 · 约 ${secs} 秒` : "▶ 开始训练";
+    btnTrain.disabled = idleCards() <= 0 || S.inventory.length === 0;
+  }
   document.getElementById("btn-publish").disabled = totalReads(S.reads) === 0;
 
   /* 版本 */
@@ -1208,7 +1218,15 @@ function init() {
   document.getElementById("keyboard").addEventListener("click", clickKeyboard);
   document.getElementById("keyboard").addEventListener("keydown", e => { if(e.key==="Tab" || e.metaKey || e.ctrlKey || e.altKey) return; e.preventDefault(); clickKeyboard(); });
   document.getElementById("btn-buy-card").addEventListener("click", buyCard);
-  document.getElementById("btn-train").addEventListener("click", startTrain);
+  document.getElementById("btn-train").addEventListener("click", () => {
+    if (training) {
+      training = null;
+      log("提前停训。读过的页不会白读。");
+      save(); render();
+    } else {
+      startTrain();
+    }
+  });
   document.getElementById("btn-publish").addEventListener("click", publish);
   document.getElementById("btn-rename").addEventListener("click", () => {
     const name = prompt("给仓鼠改个名字：", S.modelName);

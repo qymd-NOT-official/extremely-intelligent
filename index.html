@@ -164,7 +164,7 @@ footer{text-align:center;color:#534858;font-size:13px;padding-top:22px}
       <h2><i data-icon="flask"></i>仓鼠实验室<small id="activity" aria-live="polite"></small></h2>
       <canvas id="room" width="200" height="84" role="img" aria-label="戴耳机的金色仓鼠坐在窗边的电脑前"></canvas>
       <div class="pad">
-        <div class="identity"><b id="model-name"></b><button id="btn-rename">改名</button><small>参数规模 <strong>28.84M</strong></small></div>
+        <div class="identity"><b id="model-name"></b><button id="btn-rename">改名</button><small>参数规模 <strong id="model-params">0M</strong></small></div>
         <div class="line"><span>语料口味</span><b id="model-taste"></b></div>
         <div class="line"><span>平均阅读</span><b><span id="model-avg"></span> 遍</b></div>
         <div id="train-progress"><div></div></div>
@@ -560,7 +560,27 @@ function load() {
 
 /* ================= 派生数据 ================= */
 function cardPrice() { return Math.floor(20 * Math.pow(1.6, S.cardBuys)); }
-function servingCards() { return S.jobs.length; }
+
+/* 模型档位：按学会说话用掉的新书页数分档。档越高，接单占卡越多、单价越高 */
+const TIERS = [
+  { id: "flash",    name: "flash", maxLearned: 15,  cards: 1, mult: 1 },
+  { id: "standard", name: "标准",  maxLearned: 50,  cards: 1, mult: 1 },
+  { id: "pro",      name: "pro",   maxLearned: 200, cards: 2, mult: 2 },
+  { id: "ultra",    name: "ultra", maxLearned: Infinity, cards: 4, mult: 4 },
+];
+function tierOfLearned(learned) { return TIERS.find(t => learned < t.maxLearned); }
+function tierOf(v) { return tierOfLearned(uniqueReadPages(v.reads)); }
+function paramsOf(reads) { return (uniqueReadPages(reads) * 0.76).toFixed(2) + "M"; }
+
+/* 电费：接单中的显卡每秒烧钱，训练是主动干活不收 */
+const POWER_PER_CARD = 0.1;
+function powerCost() { return servingCards() * POWER_PER_CARD; }
+
+function jobCards(j) {
+  const v = S.versions.find(x => x.no === j.verNo);
+  return v ? tierOf(v).cards : 1;
+}
+function servingCards() { return S.jobs.reduce((n, j) => n + jobCards(j), 0); }
 function idleCards() { return S.cards - servingCards(); }
 
 /* 语料包定价：散装 5 块 10 页（约 40% 重复页），精选 20 块 10 页全新 */
@@ -726,6 +746,7 @@ function publish() {
     taste: feat.taste, avgRepeat: feat.avgRepeat, total: feat.total,
   };
   S.versions.push(v);
+  v.name += " · " + tierOf(v).name;
   if (S.selVersion === -1) S.selVersion = v.no;
   log(`发布了 ${v.name}（读 ${v.total} 页次，平均 ${v.avgRepeat.toFixed(1)} 遍）。`);
   if (isMediocre(v)) log("评测报告：门门 60 分，没有任何一家公司愿意要它。");
@@ -995,6 +1016,8 @@ function startOrder(orderId) {
   if (S.jobs.some(j => j.orderId === orderId)) return;
   const v = S.versions.find(x => x.no === S.selVersion);
   if (!v) { toast("先在实验室发布并选中一个版本"); return; }
+  const tier = tierOf(v);
+  if (servingCards() + tier.cards > S.cards) { toast(`显存不够：${tier.name} 档模型需要 ${tier.cards} 张空闲显卡`); return; }
   if (!orderCheck(order, v)) { const f = orderFail(order, v); toast(f); log(`订单失败：${order.name}——${f}`); save(); render(); return; }
   S.jobs.push({ orderId, verNo: v.no });
   if (!S.flags.firstOrder) {
@@ -1013,7 +1036,11 @@ function stopOrder(orderId) {
   save(); render();
 }
 function incomePerSec() {
-  return S.jobs.reduce((sum, j) => sum + (ORDERS.find(o => o.id === j.orderId) || { pay: 0 }).pay, 0);
+  return S.jobs.reduce((sum, j) => {
+    const o = ORDERS.find(o => o.id === j.orderId) || { pay: 0 };
+    const v = S.versions.find(x => x.no === j.verNo);
+    return sum + o.pay * (v ? tierOf(v).mult : 1);
+  }, 0);
 }
 
 /* ================= 日志 / toast ================= */
@@ -1080,12 +1107,12 @@ function render() {
   document.getElementById("jobs").textContent = S.jobs.length + " / " + ORDERS.length + " 进行中";
   drawRoom(sceneTick);
   document.getElementById("money").textContent = Math.floor(S.money);
-  document.getElementById("income").textContent = incomePerSec();
+  document.getElementById("income").textContent = Math.round((incomePerSec() - powerCost()) * 10) / 10;
   document.getElementById("cards").textContent = S.cards;
   document.getElementById("card-price").textContent = cardPrice();
   document.getElementById("btn-buy-card").disabled = S.money < cardPrice();
   document.getElementById("card-list").textContent =
-    S.cards ? `训练中可用 ${idleCards()} 张，接单中 ${servingCards()} 张` : "还没有显卡。先敲键盘攒钱。";
+    S.cards ? `训练中可用 ${idleCards()} 张，接单中 ${servingCards()} 张（烧电 ${powerCost().toFixed(1)} 块/秒）` : "还没有显卡。先敲键盘攒钱。";
 
   /* 语料店 */
   updatePrices();
@@ -1105,6 +1132,7 @@ function render() {
 
   /* 实验室 */
   document.getElementById("model-name").textContent = S.modelName;
+  document.getElementById("model-params").textContent = paramsOf(S.reads);
   document.getElementById("model-taste").textContent = tasteText(tasteOf(S.reads));
   document.getElementById("model-avg").textContent = avgRepeat(S.reads).toFixed(1);
   const prog = document.querySelector("#train-progress > div");
@@ -1181,8 +1209,9 @@ function render() {
     const btn = document.createElement("button");
     if (active) { btn.textContent = "停止合作"; btn.addEventListener("click", () => stopOrder(o.id)); }
     else {
-      btn.textContent = "用选中版本接单";
-      btn.disabled = S.jobs.length >= S.cards;
+      const t = selV ? tierOf(selV) : null;
+      btn.textContent = t ? `接单（占 ${t.cards} 卡）` : "用选中版本接单";
+      btn.disabled = idleCards() <= 0;
       btn.addEventListener("click", () => startOrder(o.id));
     }
     div.appendChild(btn);
@@ -1225,8 +1254,20 @@ function tick() {
     trainTick();
     if (!training && document.getElementById("comparison").open) renderCompare();
   }
-  const inc = incomePerSec();
-  if (inc > 0) { S.money += inc; save(); render(); }
+  const net = incomePerSec() - powerCost();
+  if (net !== 0) {
+    S.money += net;
+    if (S.money < 0) {
+      /* 交不起电费，拉闸 */
+      S.money = 0;
+      if (S.jobs.length) {
+        S.jobs = [];
+        toast("交不起电费，机房被拉闸了");
+        log("交不起电费，机房被拉闸，所有合作中断。先敲键盘回口血吧。");
+      }
+    }
+    save(); render();
+  }
 }
 
 /* ================= 初始化 ================= */

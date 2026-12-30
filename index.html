@@ -400,7 +400,57 @@ const TOPICS = {
 };
 const POS_NAME = { opening:"称呼", mood:"情绪", claim:"观点", buildup:"论据", turn:"转折", answer:"回答", closing:"尾巴" };
 const STYLE_SLOTS = ["opening","mood","claim","buildup","turn","closing"];
-// 每列对应一个话题，最后一列兜底。前三题还可以抽到初版的专属句子。
+// 新题按题目单独放置，避免增删话题时错位。
+const EXTRA_TOPICS = {
+  rescue: {
+    name:"我和你妈同时掉进水里，你先救谁？", pattern:/先救谁|先救哪|救我还是|掉.{0,4}水里|同时落水/,
+    tieba:["先救出题人，下回别出了。","怎么又是这条河？上次还没捞完呢。"],
+    jinjiang:["「这一次，换我跳下去找你。」","他把救生圈递给她，自己留在了上一世。"],
+    zhihu:["先说一下，我母亲是省游泳队的。","我在救生圈行业干了十二年，第一次见不让买两个的。"],
+    github:["两份求救已合并，保留最早提交的那一份。","请两位落水者不要同时修改同一条分支。"],
+    weibo:["岸上那位拍视频的，麻烦把救生圈扔下去。","双方家属已就下水顺序达成一致。"],
+    red:["姐妹，咱们先把择偶标准改成会游泳。","实测双人救生圈，第三个位置留给拍照的我。"],
+    douyin:["小帅刚跳下去，发现水才到膝盖。","就在他犹豫的三秒里，两人已经游上岸了。"],
+    reddit:["你们家每次约会都要带救生员吗？","我妈会游泳，她会先救你再骂我。"],
+    bili:["暂停，左下角那条船从第一集就在了。","弹幕先别投票，把船划过去啊！"],
+    arxiv:["引入第二只救生圈后，伦理困境消失了。","实验组还在讨论优先级，对照组已经上岸。"],
+    stack:["这是两项可以并行处理的任务。","请先说明为什么只有一个救生圈。"],
+    baidu:["一般来说，先上岸的会比较早获救。","亲，建议下次选择陆地作为约会地点。"],
+    ai:["我没有妈妈，但我有两个需要散热的机柜。","我先把这道题标成湿件故障。"],
+  },
+  price: {
+    name:"你觉得自己值一个月二十美元吗？", pattern:/值不值|值.{0,10}(美元|美金|块钱|元|刀|月费)|月费|订阅|续费|退款|性价比|多少钱/,
+    tieba:["你都点进续费页了还问我？","一个月二十刀，你倒是给我买本新书啊。"],
+    jinjiang:["「一个月？」他轻笑，「我要的是一辈子。」","她按下取消续费，他第一次主动开了口。"],
+    zhihu:["这得看你能不能走公司报销。","按我上一条回答的含金量，建议你按字退款。"],
+    github:["社区版免费，回答问题是企业版功能。","退款请求已加入下个季度的路线图。"],
+    weibo:["刚说完绝不续费，年付截图就被扒了出来。","涨价声明下面，点赞最高的是平替教程。"],
+    red:["每天不到一杯奶茶，四舍五入等于赚钱。","我把取消续费的入口整理成九张图了。"],
+    douyin:["今天不要二十，只要十九块九，再送一个月的账单！","小帅关掉自动续费，当场实现被动收入。"],
+    reddit:["我跟妻子共用一个账号，现在它只听她的。","我取消了三个月，它还在写挽留邮件。"],
+    bili:["这期视频的赞助商要求我回答值。","先投两个币，让我体验一下付费用户。"],
+    arxiv:["移除付费用户后，退款率降至零。","双盲实验中，付费组主要提升了期待值。"],
+    stack:["请列出预算、实际输出和预期输出。","免费版就能问这个问题。"],
+    baidu:["亲，包月通常只能用一个月。","您可以在扣费成功后查看实际价格。"],
+    ai:["我无法替你做财务决定，但我已为你勾选自动续费。","剩余额度不足，升级后可查看我值不值。"],
+  },
+};
+// 原八题按列对应，最后一列兜底。前三题还可以抽到初版的专属句子。
+const EXTRA_FALLBACKS = {
+  tieba:["你问之前有没有想过仓鼠的感受？","这事我知道，但我刚被禁言了。","我点进来是等答案的。"],
+  jinjiang:["他把问题折了两折，收进贴身的口袋。","「你终于肯问我了。」","故事到这里，作者请了两年假。"],
+  zhihu:["说实话，我当时也在现场。","这个问题的高赞回答恰好是我小号写的。","我只能说，坐在这个位置上很难客观。"],
+  github:["我把标题改得更准确了一点，正文没看懂。","相关讨论已迁移到一个不存在的仓库。","我们决定把这个问题留给下任维护者。"],
+  weibo:["刚打好小作文，当事人就辟谣了。","评论区两拨人吵的根本不是一件事。","原博改过七次，建议从第八版开始看。"],
+  red:["这个我踩过坑，图三是我踩的坑。","跟风试了一周，现在正在挂二手。","别问，问就是氛围感。"],
+  douyin:["小帅还不知道，镜头已经切给了隔壁老王。","知道答案的朋友把答案打在公屏上。","这时候，背景音乐突然停了。"],
+  reddit:["我的猫也遇到过，只是它不会打字。","我需要听听另一方的说法。","更新一下，我才发现楼主是我室友。"],
+  bili:["别跳片头，答案在赞助商口播里。","看懂的麻烦做一期解析。","我以为是教程，看到最后发现是预告。"],
+  arxiv:["加入更多经费或许能解决这个问题。","我们将无法解释的部分命名为涌现。","所有不同意结论的仓鼠均已退出实验。"],
+  stack:["这个问题的范围有点大，建议缩小到一个宇宙。","采纳的答案在三年前就失效了。","我来晚了，不过重启试过吗？"],
+  baidu:["您可以询问知道答案的人。","目前暂时还没有最新的最新消息。","建议您换一种问法再问一遍。"],
+  ai:["我完全明白你的意思了，能再解释一遍吗？","我会在后台持续关注，尽管我没有后台。","好消息，我已经把你的问题整理成了一个问题。"],
+};
 const RESPONSES = {
   tieba: ["你也来水经验？","回收站看过没？","就写上班过敏。","他游戏在线，你说呢？","你先把闹钟关了。","昨天那家，别加香菜。","八张卡读一本书你怪谁？","把你刚改那行删了。","这也值得单开一帖？"],
   jinjiang: ["「好久不见。」","他把文件藏进了名为永远的文件夹。","「准了，陪我去趟民政局。」","输入了又删掉的，是那句我也想你。","「这家公司，送你了。」","他推来一碗面，葱花全挑了出去。","他读了八遍的那本书，扉页写着你的名字。","程序崩溃前，最后一次调用了她。","「你明知道，我从未忘记。」"],
@@ -699,14 +749,14 @@ function recipeFor(taste, avg) {
 }
 function matchTopic(input) {
   const s = input.trim();
+  for (const [key, topic] of Object.entries(EXTRA_TOPICS)) if (topic.pattern.test(s)) return key;
   return Object.keys(TOPICS).find(k => TOPICS[k][0] === s) ||
     Object.keys(TOPICS).filter(k=>k!=="hello").find(k => TOPICS[k][1].test(s)) ||
     (TOPICS.hello[1].test(s) ? "hello" : "other");
 }
-function compose(reads, qid, seed) {
+function compose(reads, qid, seed, features = snapshotFeatures(reads)) {
   const rnd = mulberry32(seed);
-  const taste = tasteOf(reads);
-  const avg = avgRepeat(reads);
+  const {taste, avgRepeat: avg} = features;
   const recipe = recipeFor(taste,avg);
   const parts = [];
   const pick = list => list[Math.floor(rnd()*list.length)];
@@ -714,8 +764,12 @@ function compose(reads, qid, seed) {
     const source = pickWeighted(taste, rnd);
     const original = CHUNKS[qid]?.[source]?.[pos];
     const index = Object.keys(TOPICS).indexOf(qid);
-    const text = original && rnd() < .55 ? original :
-      pos === "answer" ? pick([RESPONSES[source], ALTERNATES[source]]).at(index) : pick(VOICES[source][STYLE_SLOTS.indexOf(pos)].split("|"));
+    let text;
+    if (original && rnd() < .55) text = original;
+    else if (pos !== "answer") text = pick(VOICES[source][STYLE_SLOTS.indexOf(pos)].split("|"));
+    else if (EXTRA_TOPICS[qid]) text = pick(EXTRA_TOPICS[qid][source]);
+    else if (index < 0) text = pick([RESPONSES[source].at(-1), ALTERNATES[source].at(-1), ...EXTRA_FALLBACKS[source]]);
+    else text = pick([RESPONSES[source], ALTERNATES[source]])[index];
     parts.push({pos,source,text});
   }
   draw("opening");
@@ -759,20 +813,52 @@ function escapeHtml(s) {
 
 /* 试吃台状态 */
 let lastAsk = null; // {qid, seed, verNo(-1=当前)}
-// 编辑会清空本题，但保留上一抽，防止同类自由问题连续撞词。
-let previousDraw = null;
+// 按读书快照记住刚展示过的词块。改题不清历史，同题切换版本不重复计数。
+let previousSeed = null;
+const recent = new WeakMap();
+function remember(reads, result) {
+  const prior = recent.get(reads);
+  if (prior?.seed === lastAsk.seed) return;
+  const core = result.parts.find(p => p.pos === "answer").text;
+  recent.set(reads, {seed:lastAsk.seed, core, older:prior?.core, words:new Set(result.parts.map(p=>p.text))});
+}
+function comparisonVersion(side) {
+  const no = Number(document.getElementById("cmp-" + side).value);
+  return no === -1 ? {name:"当前仓鼠", reads:S.reads} : S.versions.find(v => v.no === no);
+}
 
 function drawAnswer(reads, qid, again) {
   let seed = again && lastAsk ? lastAsk.seed + 1 : Math.floor(Math.random() * 1e9);
-  // 有限次重抽，不干预模型自身的复读机制。
-  for (let attempt = 0; ; attempt++, seed++) {
-    if (seed === previousDraw?.seed) continue;
-    const result = compose(reads, qid, seed);
-    const core = result.parts.find(p => p.pos === "answer").text;
-    if (attempt < 12 && core === previousDraw?.core) continue;
-    previousDraw = { seed, core };
-    return { seed, result };
+  // 三栏共同挑一个种子，保证相同版本同题同答。优先换核心句，再换开头和尾巴。
+  const visible = new Set([reads]);
+  if (document.getElementById("comparison").open) {
+    for (const side of ["a","b"]) {
+      const v = comparisonVersion(side);
+      if (v && totalReads(v.reads)) visible.add(v.reads);
+    }
   }
+  const histories = [...visible].filter(snapshot => recent.has(snapshot))
+    .map(snapshot => ({snapshot, past:recent.get(snapshot), features:snapshotFeatures(snapshot)}));
+  let best;
+  for (let attempt = 0; attempt < 24; attempt++, seed++) {
+    if (seed === previousSeed) continue;
+    let cost = 0;
+    for (const {snapshot, past, features} of histories) {
+      const {parts} = compose(snapshot, qid, seed, features);
+      for (const part of parts) {
+        if (part.pos === "answer") {
+          if (part.text === past.core) cost += snapshot === reads ? 1000 : 100;
+          else if (qid === "other" && part.text === past.older) cost += 12;
+        } else if (past.words.has(part.text)) {
+          cost += part.pos === "opening" || part.pos === "closing" ? 2 : 1;
+        }
+      }
+    }
+    if (!best || cost < best.cost) best = {seed,cost};
+    if (!cost) break;
+  }
+  previousSeed = best.seed;
+  return { seed:best.seed, result:compose(reads, qid, best.seed) };
 }
 
 function clearAnswer() {
@@ -783,9 +869,9 @@ function clearAnswer() {
   if (document.getElementById("comparison").open) renderCompare();
 }
 function resetQuestion() {
-  if (!Object.hasOwn(TOPICS,S.question)) S.question = "hello";
+  if (!Object.hasOwn(TOPICS,S.question) && !Object.hasOwn(EXTRA_TOPICS,S.question)) S.question = "hello";
   document.getElementById("question-sel").value = S.question;
-  document.getElementById("prompt").value = TOPICS[S.question][0];
+  document.getElementById("prompt").value = TOPICS[S.question]?.[0] ?? EXTRA_TOPICS[S.question].name;
   clearAnswer();
 }
 function askModel(again) {
@@ -797,6 +883,7 @@ function askModel(again) {
   if (!reads || totalReads(reads) === 0) { clearAnswer(); document.getElementById("answer-box").textContent = "它还没读过任何页，只会发出风扇的声音。"; return; }
   const {seed, result:r} = drawAnswer(reads, qid, again);
   lastAsk = { qid, seed, verNo };
+  remember(reads, r);
   const badge = document.getElementById("recipe");
   badge.hidden = !r.recipe;
   badge.textContent = r.recipe ? "✦ 隐藏配方 · " + r.recipe : "";
@@ -807,14 +894,14 @@ function askModel(again) {
   renderCompare();
 }
 function renderCompare() {
+  if (!document.getElementById("comparison").open) return;
   for (const side of ["a", "b"]) {
-    const sel = document.getElementById("cmp-" + side);
     const box = document.getElementById("cmp-" + side + "-box");
     if (!lastAsk) { box.textContent = "问它后在这里对照"; continue; }
-    const no = Number(sel.value);
-    const v = no === -1 ? { name:"当前仓鼠", reads:S.reads } : S.versions.find(x => x.no === no);
+    const v = comparisonVersion(side);
     if (!v || !totalReads(v.reads)) { box.innerHTML = `<h4>—</h4><div>—</div>`; continue; }
     const r = compose(v.reads, lastAsk.qid, lastAsk.seed);
+    remember(v.reads, r);
     box.innerHTML = `<h4>${escapeHtml(v.name)} · 平均 ${r.avg.toFixed(1)} 遍</h4>${r.recipe ? `<b>✦ ${r.recipe}</b>` : ""}<div>${renderParts(r.parts)}</div>`;
   }
 }
@@ -1021,7 +1108,7 @@ function importSave(file) {
       const data = JSON.parse(rd.result);
       if (typeof data.money !== "number" || !data.corpus) throw new Error("bad save");
       S = Object.assign(freshState(), data);
-      training = null; lastAsk = null; previousDraw = null;
+      training = null; lastAsk = null; previousSeed = null;
       for (const sel of document.querySelectorAll(".cmp select")) sel.dataset.rebuild = "1";
       save(); render(); resetQuestion();
       toast("存档已导入");
@@ -1048,6 +1135,8 @@ function init() {
   const qsel = document.getElementById("question-sel");
   for (const [key,[question]] of Object.entries(TOPICS))
     qsel.add(new Option(question,key));
+  for (const [key,topic] of Object.entries(EXTRA_TOPICS))
+    qsel.add(new Option(topic.name,key));
   qsel.add(new Option("自由提问","custom"));
   resetQuestion();
   qsel.onchange = () => {

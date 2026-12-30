@@ -782,9 +782,26 @@ function babyWords(text, rnd) {
   for (let i = 0; i < n; i++) out.push(chars[Math.floor(rnd() * chars.length)]);
   return out.join("…") + "…";
 }
-function toddlerPhrase(text) {
+function toddlerPhrase(text, rnd) {
   const head = text.split(/[，。「」？！；,.?!;]/)[0];
-  return head.length >= 2 ? head + "……" : text;
+  const chars = [...head.replace(/\s/g, "")];
+  if (chars.length < 2) return text;
+  const style = rnd();
+  if (style < 0.4) {
+    /* 口吃：头一个字反复 */
+    return chars[0].repeat(2 + Math.floor(rnd() * 2)) + "…" + chars.slice(1).join("") + "……";
+  }
+  if (style < 0.8) {
+    /* 装错词序：切成两字块，随机换一对 */
+    const words = [];
+    for (let i = 0; i < chars.length; i += 2) words.push(chars.slice(i, i + 2).join(""));
+    const a = Math.floor(rnd() * words.length), b = Math.floor(rnd() * words.length);
+    [words[a], words[b]] = [words[b], words[a]];
+    return words.join("") + "……";
+  }
+  /* 说半截忘词 */
+  const tails = ["呜", "诶？", "阿巴", "那个……"];
+  return chars.slice(0, Math.max(2, Math.floor(chars.length / 2))).join("") + "……" + tails[Math.floor(rnd() * tails.length)];
 }
 
 function compose(reads, qid, seed, features = snapshotFeatures(reads)) {
@@ -823,8 +840,8 @@ function compose(reads, qid, seed, features = snapshotFeatures(reads)) {
       const p = parts[i], r = rnd();
       if (learned < 6 && r < 0.7) parts[i] = { ...p, text: gibberish(rnd), babble: true };
       else if (learned >= 6 && learned < 15 && r < 0.5) parts[i] = { ...p, text: babyWords(p.text, rnd), babble: true };
-      else if (learned >= 15 && learned < 30 && r < 0.3) parts[i] = { ...p, text: toddlerPhrase(p.text), babble: true };
-      else if (learned >= 30 && r < 0.15) parts[i] = { ...p, text: toddlerPhrase(p.text), babble: true };
+      else if (learned >= 15 && learned < 30 && r < 0.3) parts[i] = { ...p, text: toddlerPhrase(p.text, rnd), babble: true };
+      else if (learned >= 30 && r < 0.15) parts[i] = { ...p, text: toddlerPhrase(p.text, rnd), babble: true };
     }
   }
   /* 复读处理：拼句之后 */

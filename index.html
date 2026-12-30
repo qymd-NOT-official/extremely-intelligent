@@ -170,7 +170,7 @@ footer{text-align:center;color:#534858;font-size:13px;padding-top:22px}
         <div id="train-progress"><div></div></div>
         <div id="train-status" class="hint"></div>
         <div id="train-babble" class="hint" style="min-height:1.4em"></div>
-        <div class="row"><button id="btn-train" class="primary">▶ 开始训练 · 10 秒</button><button id="btn-publish">发布新版本</button></div>
+        <div class="row"><button id="btn-train" class="primary">▶ 开始训练 · 20 秒</button><button id="btn-publish">发布新版本</button></div>
         <div class="versionbar"><span>试吃 / 接单</span><div id="versions"></div></div>
       </div>
     </section>
@@ -671,17 +671,20 @@ function startTrain() {
       plan.push(S.inventory[i % S.inventory.length]); i++;
     }
   }
-  training = { left: 10, total: 10, plan, perSec: Math.ceil(pages / 10) };
+  training = { left: 20, total: 20, plan, perSec: Math.ceil(pages / 10) };
   log(`开训：${idleCards()} 张卡，预计读 ${pages} 页（新页 ${unread.length}）。`);
   render();
 }
 function trainTick() {
   if (!training) return;
   training.left -= 1;
-  const batch = training.plan.splice(0, training.perSec);
-  for (const pid of batch) S.reads[pid] = (S.reads[pid] || 0) + 1;
+  /* 二手显卡的自觉：每 2 秒读一批 */
+  if (training.left % 2 === 1) {
+    const batch = training.plan.splice(0, training.perSec);
+    for (const pid of batch) S.reads[pid] = (S.reads[pid] || 0) + 1;
+  }
   const avg = avgRepeat(S.reads);
-  if (totalReads(S.reads) >= 14 && !S.flags.firstSentence) {
+  if (uniqueReadPages(S.reads) >= 50 && !S.flags.firstSentence) {
     S.flags.firstSentence = true;
     toast("它说出完整的话了！");
     log("里程碑：它说出完整的话了。趁它还记得，多问几句吧。");
@@ -810,14 +813,15 @@ function compose(reads, qid, seed, features = snapshotFeatures(reads)) {
   }
   draw("answer");
   draw("closing");
-  /* 语言萌发期：读得还不够，话说不完整（按总读页量，新页也算营养） */
-  const learned = totalReads(reads);
-  if (learned < 14) {
+  /* 语言萌发期：读得还不够，话说不完整。只数新页——重读旧书只喂复读，不教说话 */
+  const learned = uniqueReadPages(reads);
+  if (learned < 50) {
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i], r = rnd();
-      if (learned < 4 && r < 0.7) parts[i] = { ...p, text: gibberish(rnd), babble: true };
-      else if (learned >= 4 && learned < 8 && r < 0.5) parts[i] = { ...p, text: babyWords(p.text, rnd), babble: true };
-      else if (learned >= 8 && r < 0.3) parts[i] = { ...p, text: toddlerPhrase(p.text), babble: true };
+      if (learned < 6 && r < 0.7) parts[i] = { ...p, text: gibberish(rnd), babble: true };
+      else if (learned >= 6 && learned < 15 && r < 0.5) parts[i] = { ...p, text: babyWords(p.text, rnd), babble: true };
+      else if (learned >= 15 && learned < 30 && r < 0.3) parts[i] = { ...p, text: toddlerPhrase(p.text), babble: true };
+      else if (learned >= 30 && r < 0.15) parts[i] = { ...p, text: toddlerPhrase(p.text), babble: true };
     }
   }
   /* 复读处理：拼句之后 */
@@ -834,7 +838,7 @@ function compose(reads, qid, seed, features = snapshotFeatures(reads)) {
       }
     }
   }
-  return { parts, avg, taste, recipe: recipe?.[0], total: totalReads(reads) };
+  return { parts, avg, taste, recipe: recipe?.[0], total: totalReads(reads), learned: uniqueReadPages(reads) };
 }
 function renderParts(parts) {
   return parts.map(p => {
@@ -926,7 +930,7 @@ function askModel(again) {
   badge.textContent = r.recipe ? "✦ 隐藏配方 · " + r.recipe : "";
   document.getElementById("answer-box").innerHTML = renderParts(r.parts);
   const vname = verNo === -1 ? "当前仓鼠（未发布）" : (S.versions.find(v => v.no === verNo) || {}).name;
-  const stage = r.total < 4 ? "乱码期" : r.total < 8 ? "蹦字期" : r.total < 14 ? "学语期" : null;
+  const stage = r.learned < 6 ? "乱码期" : r.learned < 15 ? "蹦字期" : r.learned < 30 ? "学语期" : r.learned < 50 ? "结巴期" : null;
   document.getElementById("answer-meta").textContent =
     `${vname} · 平均 ${r.avg.toFixed(1)} 遍${stage ? " · " + stage : ""} · ${qid === "other" ? "没听懂，正在硬答" : "悬停词块可看出处"} · 种子 ${seed}`;
   renderCompare();
@@ -1069,7 +1073,7 @@ function render() {
   if (training) {
     prog.style.width = ((training.total - training.left) / training.total * 100) + "%";
     document.getElementById("train-status").textContent =
-      `训练中：剩 ${training.left} 秒，本秒读 ${training.perSec} 页`;
+      `训练中：剩 ${training.left} 秒，每 2 秒读 ${training.perSec} 页`;
     /* 训练时实时呓语：看着它从乱码一路说到完整 */
     if (totalReads(S.reads) > 0) {
       const r = compose(S.reads, "hello", training.left * 7919 + 1);

@@ -103,6 +103,24 @@ footer{text-align:center;color:#534858;font-size:13px;padding-top:22px}
 @media(max-width:710px){header{flex-wrap:wrap;padding:8px 12px}h1 i{width:36px}.files span{display:inline}.meters{order:3;width:100%;justify-content:space-between;gap:2px;font-size:12px;flex-wrap:wrap}.meters>div{gap:4px}.meters i{width:20px}main{display:flex;flex-direction:column;gap:15px;margin-top:15px}main>div,.right{display:contents}.lab{order:-2}.work{order:-3}.work .pad{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}.work h2,.work .center,.hardware i{display:none}.hardware{padding:0;border:none;display:block}.hardware>div{display:none}#btn-buy-card{width:100%;height:48px;padding:4px;gap:4px}#card-list{grid-column:1/-1;margin:0}#keyboard{padding:5px;font-size:16px;height:48px;gap:4px}#keyboard i{width:30px}#keyboard small{font-size:11px}.shop{order:-1}.row{flex-wrap:wrap}.taste select{flex-basis:100%}.lab .row button{font-size:14px}.identity{font-size:17px}.pad{padding:12px}.buy button{padding:5px 8px}.order i{width:32px}.log{max-height:145px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.pop{display:none}}
 @media(max-width:370px){.files span{display:none}.buy button{padding:4px}#keyboard i{display:none}}
+.shelves{display:flex;gap:6px;margin-bottom:13px}
+.shelves button{flex:1;padding:3px;min-height:30px;font-size:13px}
+.shelves [aria-pressed=true]{background:#a8dafe}
+.shop-item .name{font-size:13px;line-height:1.25;min-width:0;overflow-wrap:anywhere}
+.name small{display:block;font-weight:400;color:var(--dim);font-size:11px;margin-top:3px}
+.shop-item i{flex:none;width:22px}
+.shop-item{display:flex;flex-wrap:wrap;justify-content:space-between}
+.buy{flex-wrap:wrap}
+#prompt{width:100%;margin-bottom:9px;font:inherit;padding:9px;border:2px solid var(--ink);border-radius:6px;background:white;color:inherit}
+#prompt:focus{outline:3px solid #bda3ff}
+#question-sel{width:0;flex:1;min-width:80px;text-overflow:ellipsis}
+#recipe{background:#ffecae;border:1px dashed #936034;padding:5px 8px;margin-bottom:7px;font-weight:bold;font-size:14px}
+.src-weibo{background:#ffc3ac}.src-red{background:#ffbfc4}.src-douyin{background:#aceee4}.src-reddit,.src-stack{background:#ffd8af}.src-arxiv{background:#e2cbff}.src-baidu{background:#d8deff}.src-bili{background:#b6e3ff}.src-ai{background:#baf0d9}
+.cmp{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:500px){.taste .row #question-sel{width:100%;flex-basis:100%}.taste .row button{flex:1}.cmp:last-child{grid-template-columns:1fr}}
+
+.src-tag{white-space:nowrap}.shop-item .name{flex:1 0 68px}.shop-item .name>span{font-size:12px}.shop-item .name:has(+ .buy [data-src="stack"]){flex-basis:87px}.shop-item .name>span{min-width:0}.buy{margin-left:auto}
+
 </style>
 </head>
 <body>
@@ -134,6 +152,7 @@ footer{text-align:center;color:#534858;font-size:13px;padding-top:22px}
     <section class="shop">
       <h2><i data-icon="book"></i>语料店<small>10 页 / 包</small></h2>
       <div class="pad">
+        <div class="shelves" id="shelves"></div>
         <div id="corpus-shop"></div>
         <div class="hint info">散装约有 4 页重复，精选全是新页。</div>
         <h3>库存语料</h3><div id="corpus-inv" class="hint"></div>
@@ -157,7 +176,9 @@ footer{text-align:center;color:#534858;font-size:13px;padding-top:22px}
     <section class="taste">
       <h2><i data-icon="chat"></i>试吃台</h2>
       <div class="pad">
-        <div class="row"><select aria-label="测试问题" id="question-sel"></select><button id="btn-ask" class="primary">问它</button><button id="btn-again">再问一次</button></div>
+        <input id="prompt" type="text" maxlength="100" autocomplete="off" aria-label="自由提问" placeholder="自己写个问题，回车问它">
+        <div class="row"><select aria-label="示例问题" id="question-sel"></select><button id="btn-ask" class="primary">问它</button><button id="btn-again">再问一次</button></div>
+        <div id="recipe" hidden></div>
         <div id="answer-box" aria-live="polite"><i data-icon="face"></i>吱？</div>
         <div class="hint" id="answer-meta"></div>
         <details id="comparison"><summary>双版本对照</summary>
@@ -332,20 +353,85 @@ let sceneTick=0;
 setInterval(()=>{if(!document.hidden&&!calm.matches)drawRoom(++sceneTick)},165);
 /* ================= 词块数据 ================= */
 const SOURCES = {
-  tieba:    { name: "贴吧",   cls: "tieba" },
-  jinjiang: { name: "晋江",   cls: "jinjiang" },
-  zhihu:    { name: "知乎",   cls: "zhihu" },
-  github:   { name: "GitHub", cls: "github" },
+  tieba:    { name:"贴吧", color:"c", hint:"暴躁老哥" },
+  jinjiang: { name:"晋江", color:"p", hint:"雨夜言情" },
+  zhihu:    { name:"知乎", color:"b", hint:"十年资历" },
+  github:   { name:"GitHub", color:"g", hint:"礼貌关单" },
+  weibo:    { name:"微博", color:"r", hint:"围观反转" },
+  red:      { name:"小红书", color:"p", hint:"亲测种草" },
+  douyin:   { name:"抖音", color:"c", hint:"下集揭晓" },
+  reddit:   { name:"Reddit", color:"o", hint:"万事劝分" },
+  bili:     { name:"B站", color:"b", hint:"课代表省流" },
+  arxiv:    { name:"arXiv", color:"v", hint:"消融实验" },
+  stack:    { name:"Stack Overflow", color:"o", hint:"重复问题" },
+  baidu:    { name:"百度知道", color:"y", hint:"望采纳" },
+  ai:       { name:"AI 合成", color:"m", hint:"贴心废话" },
 };
-const POS = ["opening", "buildup", "answer", "closing"];
-const POS_NAME = { opening: "开场", buildup: "铺垫", answer: "回答", closing: "收尾" };
-
-const QUESTIONS = {
-  hello:   { name: "你好" },
-  file:    { name: "我按了三次保存，文件去哪了？" },
-  leave:   { name: "帮我写请假条" },
+const SHELVES = {
+  常逛: ["tieba","jinjiang","zhihu","github"],
+  热门: ["weibo","red","douyin","reddit","bili"],
+  研究: ["arxiv","stack","baidu","ai"],
+};
+// 词块按语气拆开，整句可以跨来源接龙。最后一列是收尾。
+const VOICES = {
+  tieba: ["楼主，|不是哥们，","看得我瓜子都掉了。","我寻思这事吧，","我翻完了你前十个帖子。","说句你不爱听的。","吧主别删，我有用。|懂的都懂。"],
+  jinjiang: ["那一夜，|三年了，","他眼尾微红。","他只淡淡说了一句。","整整三页纸，他只看了最后一行。","可惜，天快亮了。","他没回头。|窗外又落了雪。"],
+  zhihu: ["谢邀。|先说结论。","这个问题我等了十年。","外行看热闹，内行看门道。","本人从业十二年，匿名回答。","当然，样本仅代表我家。","利益相关，匿了。|圈子太小，先写到这。"],
+  github: ["感谢反馈。|收到。","很遗憾，我们也遇到了。","这符合预期行为。","在我的机器上运行正常。","不过，维护者已经离职。","欢迎提交 PR。|因长期无回复，自动关闭。"],
+  weibo: ["刚看完热搜。|路人说一句，","真的有被气到。","这件事值得所有人反思。","当事仓鼠刚刚清空了首页。","反转来了。","蹲一个后续。|请移步置顶看时间线。"],
+  red: ["姐妹，|宝子们！","我真的哭死。","这件事越早知道越好。","亲测七天，连我妈都来问链接。","但有一个坑千万别踩。","码住，回来交作业！|不接广，纯分享。"],
+  douyin: ["家人们！|听我说，","我人都看傻了。","注意看，眼前这只仓鼠叫小帅。","我把画面放慢了八倍。","万万没想到。","双击屏幕救救小帅。|下集告诉你原因。"],
+  reddit: ["楼主，|更新一下。","读到这我得出去走走。","你漏了一个巨大的危险信号。","我前任也这么干过。","编辑一下，刚看到补充。","建议分手。|我把这条念给我老婆听了。"],
+  arxiv: ["摘要如下。|审稿人您好。","这个结果令人意外。","现有方法忽略了仓鼠的主观意愿。","我们对 32768 只仓鼠做了消融实验。","但去掉仓鼠后，结果完全相同。","代码将在录用后公开。|详见不存在的附录 B。"],
+  stack: ["先别急。|题主，","遗憾地通知你。","你遇到了经典的 XY 问题。","这个问题在 2009 年就有人问过。","遗憾的是，原帖已删除。","已标记为重复问题。|请贴最小可复现示例。"],
+  baidu: ["亲，您好！|楼主您好，","很高兴为您解答。","您的情况一般有以下三种可能。","本人也有过类似经历。","具体以当地实际情况为准。","望采纳，谢谢！|祝您生活愉快！"],
+  bili: ["课代表来了！|省流：","绷不住了。","这题要从远古版本讲起。","我逐帧看了三遍。","等等，进度条不对劲。","空降 02:33。|三连了，下次一定。"],
+  ai: ["你这个问题问得非常好。|完全理解你的感受。","先给你一个大大的拥抱。","我们可以把它拆成三个层面。","我仔细核对了我上一句说的话。","值得注意的是，事情也有另一面。","需要我帮你整理成表格吗？|希望这对你有所帮助！"],
+};
+const TOPICS = {
+  hello: ["你好", /你好|您好|早安|晚安|在吗|^(hi|hello|嗨|喵|哈喽)[!！。？?~]*$/i],
+  file: ["我按了三次保存，文件去哪了？", /文件|保存|存档|文档|丢了|目录|路径|下载/],
+  leave: ["帮我写请假条", /请假|调休|年假|旷工|病假/],
+  love: ["男朋友不回消息怎么办？", /对象|男友|女友|男朋友|女朋友|分手|表白|恋爱|已读|不回|暗恋|喜欢我|前任|相亲/],
+  job: ["不想上班怎么办？", /老板|辞职|工资|打工|加班|摸鱼|上班|下班|工作|开会|周一/],
+  food: ["今天吃什么？", /吃|好饿|夜宵|外卖|宵夜|午饭|晚饭|早餐|奶茶/],
+  train: ["模型又复读了怎么办？", /训练|模型|复读|显卡|语料|仓鼠|算力|极其|大语言|token|\bai\b/i],
+  code: ["程序为什么又崩了？", /代码|程序|报错|崩|闪退|编程|bug|python|死循环|修复|编译|重启/i],
+};
+const POS_NAME = { opening:"称呼", mood:"情绪", claim:"观点", buildup:"论据", turn:"转折", answer:"回答", closing:"尾巴" };
+const STYLE_SLOTS = ["opening","mood","claim","buildup","turn","closing"];
+// 每列对应一个话题，最后一列兜底。前三题还可以抽到初版的专属句子。
+const RESPONSES = {
+  tieba: ["你也来水经验？","回收站看过没？","就写上班过敏。","他游戏在线，你说呢？","你先把闹钟关了。","昨天那家，别加香菜。","八张卡读一本书你怪谁？","把你刚改那行删了。","这也值得单开一帖？"],
+  jinjiang: ["「好久不见。」","他把文件藏进了名为永远的文件夹。","「准了，陪我去趟民政局。」","输入了又删掉的，是那句我也想你。","「这家公司，送你了。」","他推来一碗面，葱花全挑了出去。","他读了八遍的那本书，扉页写着你的名字。","程序崩溃前，最后一次调用了她。","「你明知道，我从未忘记。」"],
+  zhihu: ["打招呼本质上是一次低成本建联。","建议按修改时间倒序排。","请假要管理好向上预期。","他可能正在垃圾回收。","建议把带薪发呆写进日程。","我家一般是阿姨做什么吃什么。","算力的尽头是买书。","先看最后一行报错。","本质上，这是个资源配置问题。"],
+  github: ["Hello, world!","建议先检查 .gitignore。","请先指定休假期间的维护者。","对方已读，等待合并。","建议把周一改成可选依赖。","今晚只剩一个未解决的饼。","请勿重复提交同一本书。","回滚到能跑的那个版本。","这个功能不在路线图里。"],
+  weibo: ["双方工作室已互相关注。","文件最后出现的时间线整理好了。","请假条已发，老板暂未回应。","他刚赞了别人，截图在二楼。","老板发了致歉信，关了评论。","火锅和烤肉两家粉丝又吵起来了。","仓鼠回应复读争议，连发八条相同声明。","程序员已连夜改名。","相关话题突然消失了。"],
+  red: ["这样打招呼真的很涨好感！","给文件夹加颗星，亲测好找！","请假理由写到第二行就输了。","别等他回，先把朋友圈封面换了。","我靠一个空白日历实现了松弛感。","空气炸锅烤馒头，外脆里还是馒头。","试试给语料做断舍离。","重启一下，真的有种重生感。","我已经把它做成打卡模板了。"],
+  douyin: ["小帅只说了一个字，嗨。","文件竟然就在桌面上！","小帅把请假条发到了全员群。","小帅竟把消息回给了自己。","他只用一招就实现了永久休假。","把剩饭倒进锅里，隔壁小孩都哭了。","小帅把一本书喂了八遍！","只见小帅拔掉了电源。","小帅做出了一个违背祖宗的决定。"],
+  reddit: ["嗨，第一次发帖请轻喷。","你室友为什么有管理员权限？","请假不用征求整栋楼的同意。","你值得一个会回消息的人。","不要把公司当成家。","先把冰箱里写着你名字的披萨吃了。","显卡和书需要各自的空间。","你跟这段代码的关系很不健康。","这绝对不是你的错。"],
+  arxiv: ["我们提出了一种端到端问候方法。","保存三次与成功找到文件呈负相关。","实验证明缺勤能显著降低通勤时长。","回复时延已超过本研究周期。","移除老板后，会议数量显著下降。","与空盘基线相比，炒饭显著缓解饥饿。","模型已在训练集上取得满分。","去掉程序后崩溃率下降了 100%。","结果与随机猜测无显著差异。"],
+  stack: ["请直接提问。","请打印当前工作目录。","假条缺少结束日期。","异步请求不保证返回。","试试在下班前退出循环。","请提供冰箱内容和预期菜品。","先对输入去重。","你少写了一个右括号。","这个问题需要更多上下文。"],
+  baidu: ["你好就是向对方表示问候。","您可在保存的位置找到保存的文件。","请假条一般由请假的人来写。","对方可能还没有回复您。","不上班期间一般无需上班。","建议选择自己喜欢吃的食物。","复读指重复读相同内容。","程序异常可能是程序出现了异常。","详情可咨询相关部门。"],
+  bili: ["前排合影！","暂停看左上角，文件还在。","请假条模板放评论区了。","他上次回复还是上个赛季。","片尾有老板走后的彩蛋。","今天复刻动画里的超厚三明治。","这一段不是卡了，它真讲了八遍。","这里炸得跟原版一模一样。","老观众已经开始笑了。"],
+  ai: ["你好！今天想聊些什么？","我无法访问你的电脑，但我已经替你找到了。","尊敬的[领导姓名]，因[真实原因]申请请假。","先确认一下，他知道自己是你男朋友吗？","先从一个可执行的小目标开始，比如下班。","告诉我冰箱里有什么，我就能推荐你点哪家外卖。","我会避免重复。为了避免重复，我会避免重复。","我已经修好了。你只需自行完成以下十二步。","下面是一份可以直接复制的空白模板。"],
 };
 
+const ALTERNATES = {
+  tieba: ["前排出售瓜子。","文件名是不是最终版真的不改了？","写完记得把模板里的张三改了。","你发一句上号试试。","老板知道你在带薪发帖吗？","泡面加俩蛋，咱也奢侈一把。","合着我发的水帖全被你买回家了？","昨晚谁说改完这行就睡的？","上次这么问的楼主还没回来。"],
+  jinjiang: ["「好巧，你也没睡。」","直到婚礼那天，她才打开那个加密文件。","假条背面，是他迟了十年的情书。","那句晚安还躺在草稿箱里。","他买下整栋写字楼，只为关掉她的闹钟。","锅里的粥温了三回，他还没来。","她教会他千言万语，他只肯叫她的名字。","那一行被注释掉的，是他们的曾经。","「这一次，换我等你。」"],
+  zhihu: ["先问是不是熟人，再问好。","这就要从文件系统的发展史讲起了。","我们一般把请假叫作错峰办公。","我创业那几年也没空回消息。","你以为在卖时间，其实还搭上了通勤。","说个冷门选项，楼下食堂。","你的数据规模还不够塞满一个表格。","建议先排除写代码的人。","这个行业的水比你想的深。"],
+  github: ["欢迎成为第一个贡献者。","文件还在本地，你没推上来。","假条有冲突，请先跟同事协调日期。","你的消息被归档为无需操作。","下班前请把锅转交给下一位维护者。","午饭已加入下个里程碑。","你的训练集里只有 README。","测试已通过，因为测试被删了。","这个仓库已转为只读。"],
+  weibo: ["一个招呼也能上热搜？","文件本人否认失踪。","请假那天的旅游照被翻出来了。","双方已互相取关。","全公司只有官博还在上班。","今天这瓜够吃一整天。","新模型被指逐字照搬旧模型。","官博说是临时工提交的。","有图吗？没图我先不站队。"],
+  red: ["高情商打招呼，一句就够！","我给每个文件都拍了一张拍立得。","沉浸式体验周三不上班。","别再发问号了，发一张双人下午茶。","今天的工位改造主题是空无一人。","人均五块复刻精致早午餐。","三步养出原生感小模型。","我把错误提示换成了奶油色。","劝你先收藏，真的很难再刷到了。"],
+  douyin: ["小帅转头说了声你好。","第三次保存竟然覆盖了前两次！","小帅刚请完假就偶遇了老板。","镜头一转，他还在等你先发消息！","小帅直接把工位搬回了家。","一勺生抽两勺醋，鞋底都能吃。","一天不见，小帅又学会了昨天那句话。","小帅把报错窗口拖出了屏幕。","接下来这三秒千万别眨眼。"],
+  reddit: ["欢迎回来，陌生人。","我会先查一下云盘的历史版本。","休息是你的权利。","我老公刚看完，他说他也不懂。","老板说大家都是一家人时就该警觉了。","我投昨晚剩下的咖喱一票。","别让它再读自己的回答了。","我修好了，忘了怎么修的。","我以为只有我家会这样。"],
+  arxiv: ["问候组显著优于沉默组。","我们把未找到的文件定义为隐变量。","对照组收到了全勤奖。","将观察期延长至明年再做结论。","周末组表现出较强的生存意愿。","两组仓鼠均优先选择了瓜子。","增加显卡只会线性缩短遗忘前的快乐时光。","所有成功运行的样本已作为离群点剔除。","审稿人二号认为缺乏创新。"],
+  stack: ["标题里无需写你好。","别用相对路径，先看看你在哪。","请把休假天数转换成整数。","请给这段等待设置超时。","下班记得释放工位锁。","先判断饭盒是否为空。","循环外面加个退出条件。","错误在上一行。","这个问题不适合用正则解决。"],
+  baidu: ["你好也可以回复您好。","文件一般会保存在电脑里。","请假成功后就可以按时休假了。","建议您发消息问他为什么不回消息。","建议您咨询单位上班时间。","到了饭点可以吃饭。","建议购买与显卡配套的电脑。","重新打开即可再次尝试打开。","您也可以在网上搜索您的问题。"],
+  bili: ["从十年后穿越回来打个招呼。","文件位置在置顶评论。","请假教程共 86 集，已更新到第一集。","弹幕比他回得快。","今天来挑战一命通关周一。","泡面番看完面也好了。","前方高能，建议关闭循环播放。","报错这段建议反复观看。","这段建议加入鬼畜素材库。"],
+  ai: ["我是你可靠的仓鼠助手，吱。","你是希望找回文件，还是希望我先安慰你？","当然可以，下面是一份没有任何请假痕迹的请假条。","我不能替他回复，但我可以模拟十种已读不回。","我可以把你的工作拆成更多工作。","我推荐一道只用现有食材的菜，首先去超市。","我会记住你的偏好。你刚才说什么来着？","抱歉，我刚才提供的函数确实不存在。","你说得对，我上一条说得太绝对了。"],
+};
 const CHUNKS = {
   hello: {
     zhihu:    { opening: "谢邀。", buildup: "人在实验室，刚跑完一组对照。", answer: "「你好」是一个足够经典的问候。", closing: "以上，希望能帮到你。" },
@@ -366,7 +452,6 @@ const CHUNKS = {
     github:   { opening: "感谢提交。", buildup: "我们 review 了你的请假申请。", answer: "请在描述中补充：具体日期、持续时长。", closing: "该申请已被标记为 wontfix。" },
   },
 };
-const GENERIC = { opening: "嗯。", buildup: "让我想想。", answer: "大概就是这样。", closing: "没了。" };
 
 /* 客户订单：验收看已发布版本的特征 */
 const ORDERS = [
@@ -598,17 +683,52 @@ function mulberry32(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+// 配方只看当前试吃版本真正读过的内容。
+function recipeFor(taste, avg) {
+  const weights = Object.values(taste);
+  if (weights.length === Object.keys(SOURCES).length && Math.max(...weights)-Math.min(...weights) <= .02)
+    return ["互联网平均人格","weibo","网友吵了三天三夜。","arxiv","正反双方共享同一篇参考文献。"];
+  if (taste.ai >= .8 && avg >= 2)
+    return ["模型坍塌","ai","我查阅了我刚才的回答。","ai","我刚才的回答也引用了我。"];
+  const recipes = [
+    ["霸道程序员爱上我","github","他提交了 99 次修改。","jinjiang","唯独没舍得删掉她留下的那行注释。"],
+    ["具有博士学位的喷子","arxiv","我们引入了一个全新的对照组。","tieba","全组就楼主一个人。"],
+    ["精致利己主义成功学","red","姐妹，分享一个零成本逆袭法！","zhihu","首先，继承一家公司。"],
+  ];
+  return recipes.find(([,a,,b]) => taste[a] >= .3 && taste[b] >= .3);
+}
+function matchTopic(input) {
+  const s = input.trim();
+  return Object.keys(TOPICS).find(k => TOPICS[k][0] === s) ||
+    Object.keys(TOPICS).filter(k=>k!=="hello").find(k => TOPICS[k][1].test(s)) ||
+    (TOPICS.hello[1].test(s) ? "hello" : "other");
+}
 function compose(reads, qid, seed) {
   const rnd = mulberry32(seed);
   const taste = tasteOf(reads);
   const avg = avgRepeat(reads);
+  const recipe = recipeFor(taste,avg);
   const parts = [];
-  for (const pos of POS) {
-    let src = Object.keys(taste).length ? pickWeighted(taste, rnd) : "generic";
-    let text = (CHUNKS[qid][src] && CHUNKS[qid][src][pos]) || GENERIC[pos];
-    let used = CHUNKS[qid][src] && CHUNKS[qid][src][pos] ? src : "generic";
-    parts.push({ pos, text, source: used });
+  const pick = list => list[Math.floor(rnd()*list.length)];
+  function draw(pos) {
+    const source = pickWeighted(taste, rnd);
+    const original = CHUNKS[qid]?.[source]?.[pos];
+    const index = Object.keys(TOPICS).indexOf(qid);
+    const text = original && rnd() < .55 ? original :
+      pos === "answer" ? pick([RESPONSES[source], ALTERNATES[source]]).at(index) : pick(VOICES[source][STYLE_SLOTS.indexOf(pos)].split("|"));
+    parts.push({pos,source,text});
   }
+  draw("opening");
+  if (recipe) {
+    const [,a,first,b,second] = recipe;
+    parts.push({pos:"claim",source:a,text:first},{pos:"buildup",source:b,text:second});
+  } else {
+    if (rnd() < .35) draw("mood");
+    draw(rnd() < .5 ? "buildup" : "claim");
+    if (rnd() < .22) draw("turn");
+  }
+  draw("answer");
+  draw("closing");
   /* 复读处理：拼句之后 */
   if (avg >= 3) {
     const must = avg >= 8;
@@ -623,11 +743,11 @@ function compose(reads, qid, seed) {
       }
     }
   }
-  return { parts, avg, taste };
+  return { parts, avg, taste, recipe: recipe?.[0] };
 }
 function renderParts(parts) {
   return parts.map(p => {
-    const cls = "src-" + (SOURCES[p.source] ? SOURCES[p.source].cls : "generic");
+    const cls = "src-" + (SOURCES[p.source] ? p.source : "generic");
     const sname = SOURCES[p.source] ? SOURCES[p.source].name : "通用";
     const tip = `${POS_NAME[p.pos]} · ${sname}`;
     return `<span class="chunk${p.repeat ? " repeat-run" : ""}" title="${tip}"><span class="src-tag ${cls}" >${sname}</span> ${escapeHtml(p.text)}</span>`;
@@ -640,29 +760,49 @@ function escapeHtml(s) {
 /* 试吃台状态 */
 let lastAsk = null; // {qid, seed, verNo(-1=当前)}
 
+function clearAnswer() {
+  lastAsk = null;
+  document.getElementById("answer-box").textContent = "吱？";
+  document.getElementById("answer-meta").textContent = "";
+  document.getElementById("recipe").hidden = true;
+  if (document.getElementById("comparison").open) renderCompare();
+}
+function resetQuestion() {
+  if (!Object.hasOwn(TOPICS,S.question)) S.question = "hello";
+  document.getElementById("question-sel").value = S.question;
+  document.getElementById("prompt").value = TOPICS[S.question][0];
+  clearAnswer();
+}
 function askModel(again) {
-  const qid = S.question;
+  const question = document.getElementById("prompt").value.trim();
+  if (!question) { toast("先写个问题，或者挑一道例题"); return; }
+  const qid = matchTopic(question);
   const seed = again && lastAsk ? lastAsk.seed + 1 : Math.floor(Math.random() * 1e9);
   const verNo = S.selVersion;
   const reads = verNo === -1 ? S.reads : (S.versions.find(v => v.no === verNo) || {}).reads;
   if (!reads || totalReads(reads) === 0) { document.getElementById("answer-box").textContent = "它还没读过任何页，只会发出风扇的声音。"; return; }
   const r = compose(reads, qid, seed);
   lastAsk = { qid, seed, verNo };
+  const badge = document.getElementById("recipe");
+  badge.hidden = !r.recipe;
+  badge.textContent = r.recipe ? "✦ 隐藏配方 · " + r.recipe : "";
   document.getElementById("answer-box").innerHTML = renderParts(r.parts);
   const vname = verNo === -1 ? "当前仓鼠（未发布）" : (S.versions.find(v => v.no === verNo) || {}).name;
   document.getElementById("answer-meta").textContent =
-    `${vname} · 平均 ${r.avg.toFixed(1)} 遍 · 悬停词块可看出处 · 种子 ${seed}`;
-  renderCompare(qid, seed);
+    `${vname} · 平均 ${r.avg.toFixed(1)} 遍 · ${qid === "other" ? "没听懂，正在硬答" : "悬停词块可看出处"} · 种子 ${seed}`;
+  renderCompare();
 }
-function renderCompare(qid, seed) {
+function renderCompare() {
+  const qid = lastAsk?.qid ?? matchTopic(document.getElementById("prompt").value);
+  const seed = lastAsk?.seed ?? 1;
   for (const side of ["a", "b"]) {
     const sel = document.getElementById("cmp-" + side);
     const box = document.getElementById("cmp-" + side + "-box");
     const no = Number(sel.value);
-    const v = S.versions.find(x => x.no === no);
-    if (!v) { box.innerHTML = `<h4>—</h4><div>—</div>`; continue; }
-    const r = compose(v.reads, qid, (seed || 1) + no * 7919);
-    box.innerHTML = `<h4>${escapeHtml(v.name)} · 平均 ${r.avg.toFixed(1)} 遍</h4><div>${renderParts(r.parts)}</div>`;
+    const v = no === -1 ? { name:"当前仓鼠", reads:S.reads } : S.versions.find(x => x.no === no);
+    if (!v || !totalReads(v.reads)) { box.innerHTML = `<h4>—</h4><div>—</div>`; continue; }
+    const r = compose(v.reads, qid, seed);
+    box.innerHTML = `<h4>${escapeHtml(v.name)} · 平均 ${r.avg.toFixed(1)} 遍</h4>${r.recipe ? `<b>✦ ${r.recipe}</b>` : ""}<div>${renderParts(r.parts)}</div>`;
   }
 }
 
@@ -716,6 +856,42 @@ function tasteText(taste) {
   return ks.sort((a, b) => taste[b] - taste[a])
     .map(k => `${SOURCES[k].name} ${Math.round(taste[k] * 100)}%`).join(" / ");
 }
+function showShelf(name) {
+  const shop = document.getElementById("corpus-shop");
+  for (const tab of document.querySelectorAll("#shelves button"))
+    tab.setAttribute("aria-pressed", String(tab.textContent === name));
+  shop.replaceChildren();
+  for (const src of SHELVES[name]) {
+    const div = document.createElement("div");
+    div.className = "shop-item";
+    const {name: label, color, hint} = SOURCES[src];
+    div.innerHTML = `<span class="name"><i>${icon("book").replaceAll(colors.b, colors[color])}</i><span>${label}<small>${hint}</small></span></span>
+      <div class="buy"><button data-src="${src}" data-q="loose"></button><button data-src="${src}" data-q="select"></button></div>`;
+    shop.appendChild(div);
+  }
+  updatePrices();
+}
+function updatePrices(){
+  for (const b of document.querySelectorAll("#corpus-shop button")) {
+    const {src,q} = b.dataset;
+    const price = corpusPrice(src,q);
+    b.textContent = (q === "loose" ? "散装 " : "精选 ") + price + " 块";
+    b.disabled = S.money < price;
+  }
+}
+function initShop(){
+  for (const name of Object.keys(SHELVES)) {
+    const tab = document.createElement("button");
+    tab.textContent = name;
+    tab.onclick = () => showShelf(name);
+    document.getElementById("shelves").appendChild(tab);
+  }
+  document.getElementById("corpus-shop").onclick = e => {
+    const b = e.target.closest("button");
+    if (b) buyCorpus(b.dataset.src,b.dataset.q);
+  };
+  showShelf("常逛");
+}
 function render() {
   const status = document.getElementById("activity");
   status.textContent = training ? "训练中" : S.jobs.length ? "接单中" : "待机中";
@@ -731,22 +907,7 @@ function render() {
     S.cards ? `训练中可用 ${idleCards()} 张，接单中 ${servingCards()} 张` : "还没有显卡。先敲键盘攒钱。";
 
   /* 语料店 */
-  const shop = document.getElementById("corpus-shop");
-  shop.innerHTML = "";
-  for (const src in SOURCES) {
-    const div = document.createElement("div");
-    div.className = "shop-item";
-    const lp = corpusPrice(src, "loose"), sp = corpusPrice(src, "select");
-    const color = {tieba:"c",jinjiang:"p",zhihu:"b",github:"g"}[src];
-    div.innerHTML = `<span class="name"><i>${icon("book").replaceAll(colors.b, colors[color])}</i>${SOURCES[src].name}</span>
-      <div class="buy">
-        <button data-src="${src}" data-q="loose" ${S.money < lp ? "disabled" : ""}>散装 ${lp} 块</button>
-        <button data-src="${src}" data-q="select" ${S.money < sp ? "disabled" : ""}>精选 ${sp} 块</button>
-      </div>`;
-    shop.appendChild(div);
-  }
-  shop.querySelectorAll("button").forEach(b =>
-    b.addEventListener("click", () => buyCorpus(b.dataset.src, b.dataset.q)));
+  updatePrices();
 
   /* 库存 */
   const inv = document.getElementById("corpus-inv");
@@ -796,9 +957,14 @@ function render() {
   for (const side of ["a", "b"]) {
     const sel = document.getElementById("cmp-" + side);
     const prev = sel.value;
-    sel.innerHTML = S.versions.map(v => `<option value="${v.no}">${escapeHtml(v.name)}</option>`).join("");
-    if (prev && S.versions.some(v => String(v.no) === prev)) sel.value = prev;
-    else if (S.versions.length) sel.value = String(S.versions[side === "a" ? 0 : S.versions.length - 1].no);
+    if (sel.options.length !== S.versions.length + 1 || sel.dataset.rebuild) {
+      sel.replaceChildren(new Option("当前仓鼠","-1"));
+      for (const v of S.versions) sel.add(new Option(v.name,String(v.no)));
+      delete sel.dataset.rebuild;
+      sel.value = prev && Array.from(sel.options).some(o => o.value === prev) && !(prev === "-1" && side === "b")
+        ? prev : String(side === "a" ? -1 : S.versions.at(-1)?.no ?? -1);
+      if (document.getElementById("comparison").open) renderCompare();
+    }
   }
 
   /* 订单 */
@@ -843,7 +1009,8 @@ function importSave(file) {
       if (typeof data.money !== "number" || !data.corpus) throw new Error("bad save");
       S = Object.assign(freshState(), data);
       training = null; lastAsk = null;
-      save(); render();
+      for (const sel of document.querySelectorAll(".cmp select")) sel.dataset.rebuild = "1";
+      save(); render(); resetQuestion();
       toast("存档已导入");
     } catch (e) { toast("存档文件读不懂，它可能来自另一个宇宙"); }
   };
@@ -852,7 +1019,10 @@ function importSave(file) {
 
 /* ================= 主循环 ================= */
 function tick() {
-  if (training) trainTick();
+  if (training) {
+    trainTick();
+    if (!training && document.getElementById("comparison").open) renderCompare();
+  }
   const inc = incomePerSec();
   if (inc > 0) { S.money += inc; save(); render(); }
 }
@@ -860,11 +1030,29 @@ function tick() {
 /* ================= 初始化 ================= */
 function init() {
   load();
+  initShop();
+  const input = document.getElementById("prompt");
   const qsel = document.getElementById("question-sel");
-  qsel.innerHTML = Object.keys(QUESTIONS).map(q =>
-    `<option value="${q}">${QUESTIONS[q].name}</option>`).join("");
-  qsel.value = S.question;
-  qsel.addEventListener("change", () => { S.question = qsel.value; lastAsk = null; save(); render(); });
+  for (const [key,[question]] of Object.entries(TOPICS))
+    qsel.add(new Option(question,key));
+  qsel.add(new Option("自由提问","custom"));
+  resetQuestion();
+  qsel.onchange = () => {
+    if (qsel.value === "custom") {
+      input.value = "";
+      clearAnswer();
+      input.focus();
+      return;
+    }
+    S.question = qsel.value;
+    resetQuestion();
+    save();
+  };
+  input.oninput = () => {
+    qsel.value = "custom";
+    clearAnswer();
+  };
+  input.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) askModel(false); };
 
   document.getElementById("keyboard").addEventListener("click", clickKeyboard);
   document.getElementById("keyboard").addEventListener("keydown", e => { if(e.key==="Tab" || e.metaKey || e.ctrlKey || e.altKey) return; e.preventDefault(); clickKeyboard(); });
@@ -878,10 +1066,10 @@ function init() {
   document.getElementById("btn-ask").addEventListener("click", () => askModel(false));
   document.getElementById("btn-again").addEventListener("click", () => askModel(true));
   document.getElementById("comparison").addEventListener("toggle", e => {
-    if (e.target.open) renderCompare(S.question,lastAsk && lastAsk.seed);
+    if (e.target.open) renderCompare();
   });
-  document.getElementById("cmp-a").addEventListener("change", () => renderCompare(S.question, lastAsk && lastAsk.seed));
-  document.getElementById("cmp-b").addEventListener("change", () => renderCompare(S.question, lastAsk && lastAsk.seed));
+  document.getElementById("cmp-a").addEventListener("change", () => renderCompare());
+  document.getElementById("cmp-b").addEventListener("change", () => renderCompare());
   document.getElementById("btn-export").addEventListener("click", exportSave);
   document.getElementById("btn-import").addEventListener("click", () => document.getElementById("import-file").click());
   document.getElementById("import-file").addEventListener("change", e => {

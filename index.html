@@ -217,7 +217,8 @@ const patterns={
  headset:['....xxxxx....','...xbbbbbx...','..xbxxxxx bx..'.replace(' ',''),'.xbx.....xbx.','.xbx.....xbx.','xxx.......xxx','xbcx.....xcbx','xbbx.....xbbx','xbbx.....xbbx','.xx.......xx.','..........x..','.....xxxxx...','.....xx......'],
  game:['..xxxxxxxxxx..','.xwwwwwwwwwwx.','.xwaxwwwwpwwx.','xwwxxxwwwwwbwx','xwwwxwwwwgwwwx','xwwwwxxxxwwwwx','xwwwx....xwwwx','xssx......xssx','.xx........xx.'],
  heart:['..xxx..xxx..','.xpppxxpppx.','xpwppppppppx','xpwwpppppppx','xppppppppprx','.xppppppprx.','..xppppprx..','...xppprx...','....xprx....','.....xx.....'],
- music:['.....xxxxxxx','....xvvvvvvx','....xvvvxxxx','....xvxx..vx','....xvx...vx','....xvx.xxx','..xxxvxxvvvx','.xvvvvxxvvvx','xvvvvrx.xxx.','xvvvrx......','.xxxx.......']
+ music:['.....xxxxxxx','....xvvvvvvx','....xvvvxxxx','....xvxx..vx','....xvx...vx','....xvx.xxx','..xxxvxxvvvx','.xvvvvxxvvvx','xvvvvrx.xxx.','xvvvrx......','.xxxx.......'],
+ weird:['....xxxx....','...xvvvvx...','..xvvxxvvx..','..xvx..xvx..','......xvx...','....xvvx....','...xvx......','............','...xvx......']
 };
 const iconCache={};
 function icon(name){
@@ -506,14 +507,17 @@ const CHUNKS = {
 
 /* 客户订单：验收看已发布版本的特征 */
 const ORDERS = [
-  { id: "cs",      name: "深夜客服",       desc: "礼貌通顺（平均阅读 < 8 遍）", pay: 1,
-    check: v => v.avgRepeat < 8, fail: "它复读得太厉害，客户挂电话了。" },
+  { id: "cs",      name: "深夜客服",       desc: "礼貌通顺（会说完整的话，且平均阅读 < 8 遍）", pay: 1,
+    check: v => v.learned >= 50 && v.avgRepeat < 8,
+    fail: v => v.learned < 50 ? "它开口就是古神语，客户以为打进了邪教热线。" : "它复读得太厉害，客户挂电话了。" },
   { id: "moba",    name: "多人游戏工作室", desc: "接梗快、攻击性高（贴吧口味 ≥ 40%）", pay: 2,
     check: v => (v.taste.tieba || 0) >= 0.4, fail: "它不够暴躁，队友觉得没有灵魂。" },
   { id: "otome",   name: "乙女游戏工作室", desc: "擅长暧昧（晋江口味 ≥ 40%）", pay: 2,
     check: v => (v.taste.jinjiang || 0) >= 0.4, fail: "它写不出暧昧，文案组集体沉默。" },
   { id: "rhythm",  name: "节奏游戏公司",   desc: "稳定复读（平均遍数 ≥ 8）", pay: 3,
     check: v => v.avgRepeat >= 8, fail: "它太稳定了，副歌没内味儿。" },
+  { id: "weird",   name: "怪核电台",       desc: "不会说人话（读的新书 < 6 页）", pay: 1,
+    check: v => v.learned < 6, fail: "它说得太流利了，听众觉得不够怪。" },
 ];
 
 /* ================= 状态 ================= */
@@ -969,7 +973,12 @@ function renderCompare() {
 }
 
 /* ================= 订单 ================= */
-function orderCheck(order, v) { return order.check({ taste: v.taste, avgRepeat: v.avgRepeat }); }
+function orderCheck(order, v) {
+  return order.check({ taste: v.taste, avgRepeat: v.avgRepeat, learned: uniqueReadPages(v.reads) });
+}
+function orderFail(order, v) {
+  return typeof order.fail === "function" ? order.fail({ taste: v.taste, avgRepeat: v.avgRepeat, learned: uniqueReadPages(v.reads) }) : order.fail;
+}
 function startOrder(orderId) {
   const order = ORDERS.find(o => o.id === orderId);
   if (!order) return;
@@ -977,7 +986,7 @@ function startOrder(orderId) {
   if (S.jobs.some(j => j.orderId === orderId)) return;
   const v = S.versions.find(x => x.no === S.selVersion);
   if (!v) { toast("先在实验室发布并选中一个版本"); return; }
-  if (!orderCheck(order, v)) { toast(order.fail); log(`订单失败：${order.name}——${order.fail}`); return; }
+  if (!orderCheck(order, v)) { const f = orderFail(order, v); toast(f); log(`订单失败：${order.name}——${f}`); save(); render(); return; }
   S.jobs.push({ orderId, verNo: v.no });
   if (!S.flags.firstOrder) {
     S.flags.firstOrder = true;
@@ -986,6 +995,7 @@ function startOrder(orderId) {
   if (orderId === "rhythm") log(`${v.name} 入职节奏游戏公司：副歌有了。`);
   else if (orderId === "otome") log(`${v.name} 入职乙女游戏工作室：保存按钮这条线可以单独卖。`);
   else if (orderId === "moba") log(`${v.name} 入职多人游戏工作室：我们终于有了真实的队友。`);
+  else if (orderId === "weird") log(`${v.name} 入职怪核电台：没人知道它在说什么，包括它自己。`);
   else log(`${v.name} 上岗深夜客服：已经比老板本人好沟通了。`);
   save(); render();
 }
@@ -1150,7 +1160,7 @@ function render() {
     const active = S.jobs.some(j => j.orderId === o.id);
     const div = document.createElement("div");
     div.className = active ? "order active" : "order";
-    div.innerHTML = `<i>${icon(({moba:"game",otome:"heart",rhythm:"music"})[o.id] || "headset")}</i><div class="title">${o.name} <span class="reward">+${o.pay} 块/秒</span></div>
+    div.innerHTML = `<i>${icon(({moba:"game",otome:"heart",rhythm:"music",weird:"weird"})[o.id] || "headset")}</i><div class="title">${o.name} <span class="reward">+${o.pay} 块/秒</span></div>
       <div class="desc">${o.desc}</div>`;
     const btn = document.createElement("button");
     if (active) { btn.textContent = "停止合作"; btn.addEventListener("click", () => stopOrder(o.id)); }

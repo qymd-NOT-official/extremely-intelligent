@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>极其智能</title>
+<style>
+  :root {
+    --bg: #12141a;
+    --panel: #1c1f28;
+    --panel2: #232736;
+    --line: #333949;
+    --text: #e8e6e3;
+    --dim: #9aa0ae;
+    --accent: #f0b429;
+    --good: #5fbf77;
+    --bad: #e06c75;
+    --tieba: #5ac8fa;
+    --jinjiang: #f78fb3;
+    --zhihu: #4d8dff;
+    --github: #b8bb26;
+    --generic: #9aa0ae;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 15px; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    line-height: 1.55; padding: 12px; max-width: 1280px; margin: 0 auto;
+  }
+  h1 { font-size: 1.4rem; letter-spacing: .1em; }
+  h1 .sub { font-size: .8rem; color: var(--dim); letter-spacing: 0; font-weight: normal; }
+  header {
+    display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: baseline;
+    padding: 10px 14px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; position: sticky; top: 8px; z-index: 10;
+  }
+  .stat { font-variant-numeric: tabular-nums; }
+  .stat b { color: var(--accent); font-size: 1.15rem; }
+  .stat .label { color: var(--dim); font-size: .78rem; margin-right: 4px; }
+  main { display: grid; grid-template-columns: 300px 1fr 1fr; gap: 12px; margin-top: 12px; }
+  section {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px;
+  }
+  section h2 {
+    font-size: .95rem; color: var(--dim); font-weight: 600;
+    border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 10px;
+  }
+  button {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: .88rem;
+    transition: border-color .15s, background .15s;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: #1a1a1a; border-color: var(--accent); font-weight: 700; }
+  button.primary:hover:not(:disabled) { background: #ffc83d; }
+  #keyboard {
+    width: 100%; padding: 26px 10px; font-size: 1.25rem; font-weight: 700;
+    letter-spacing: .15em; user-select: none;
+  }
+  #keyboard:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hint { color: var(--dim); font-size: .76rem; margin-top: 6px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 0; }
+  .row + .row { border-top: 1px dashed var(--line); }
+  .src-tag {
+    display: inline-block; min-width: 44px; text-align: center;
+    border-radius: 5px; padding: 0 6px; font-size: .75rem; font-weight: 700; color: #14151a;
+  }
+  .src-tieba { background: var(--tieba); }
+  .src-jinjiang { background: var(--jinjiang); }
+  .src-zhihu { background: var(--zhihu); }
+  .src-github { background: var(--github); }
+  .src-generic { background: var(--generic); }
+  .shop-item { border-top: 1px dashed var(--line); padding: 8px 0; }
+  .shop-item .name { font-weight: 700; }
+  .shop-item .meta { color: var(--dim); font-size: .76rem; }
+  .shop-item .buy { display: flex; gap: 6px; margin-top: 5px; }
+  .shop-item .buy button { flex: 1; font-size: .8rem; padding: 5px 4px; }
+  #train-progress { width: 100%; height: 10px; background: var(--panel2); border-radius: 5px; overflow: hidden; margin: 8px 0 4px; }
+  #train-progress > div { height: 100%; width: 0%; background: var(--accent); transition: width .2s linear; }
+  .ver-pill {
+    display: inline-block; background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 20px; padding: 2px 10px; margin: 2px 3px 2px 0; font-size: .78rem; cursor: pointer;
+  }
+  .ver-pill.sel { border-color: var(--accent); color: var(--accent); }
+  #answer-box {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px; min-height: 110px; margin-top: 8px; font-size: .92rem;
+  }
+  .chunk { border-bottom: 1px dashed transparent; cursor: help; }
+  .chunk:hover { border-bottom-color: var(--accent); }
+  .chunk-pos { color: var(--dim); font-size: .7rem; margin-right: 2px; }
+  .repeat-run { color: var(--bad); font-weight: 700; }
+  .order { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: var(--panel2); }
+  .order .title { font-weight: 700; }
+  .order .desc { color: var(--dim); font-size: .78rem; }
+  .order .reward { color: var(--good); font-size: .8rem; }
+  .log { font-size: .78rem; color: var(--dim); max-height: 130px; overflow-y: auto; }
+  .log div { padding: 1px 0; }
+  .log .t { color: var(--accent); margin-right: 5px; }
+  #toast {
+    position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%);
+    background: var(--accent); color: #14151a; font-weight: 700; padding: 10px 22px;
+    border-radius: 30px; opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 99;
+  }
+  .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cmp .answer { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; min-height: 90px; font-size: .85rem; }
+  .cmp .answer h4 { font-size: .78rem; color: var(--dim); margin-bottom: 6px; }
+  select, input[type="text"] {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 8px; font-size: .85rem;
+  }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>极其智能 <span class="sub">你买了八张显卡。你只有一本书。</span></h1>
+  <div class="stat"><span class="label">余额</span><b id="money">0</b> 块</div>
+  <div class="stat"><span class="label">净收入</span><b id="income">0</b> 块/秒</div>
+  <div class="stat"><span class="label">显卡</span><b id="cards">0</b> 张</div>
+  <div style="margin-left:auto;display:flex;gap:6px;">
+    <button id="btn-export">导出存档</button>
+    <button id="btn-import">导入存档</button>
+    <input type="file" id="import-file" accept=".json" style="display:none">
+  </div>
+</header>
+
+<main>
+  <div>
+    <section>
+      <h2>工位</h2>
+      <button id="keyboard" class="primary">敲键盘</button>
+      <div class="hint">点它，或者让它保持焦点后敲任意键。敲一下 1 块钱。</div>
+      <div class="row"><span>二手显卡店</span><span class="hint">下一张 <b id="card-price">20</b> 块</span></div>
+      <button id="btn-buy-card" style="width:100%">买一张二手显卡（每张每秒读 1 页）</button>
+      <div id="card-list" class="hint" style="margin-top:6px"></div>
+    </section>
+
+    <section style="margin-top:12px">
+      <h2>订单</h2>
+      <div id="orders"></div>
+    </section>
+
+    <section style="margin-top:12px">
+      <h2>训练记录</h2>
+      <div class="log" id="log"></div>
+    </section>
+  </div>
+
+  <div>
+    <section>
+      <h2>语料店</h2>
+      <div class="hint" style="margin-bottom:8px">散装便宜但重复页多，精选贵但全是新页。重复阅读同一页会加深它的「口味」。</div>
+      <div id="corpus-shop"></div>
+    </section>
+
+    <section style="margin-top:12px">
+      <h2>库存语料</h2>
+      <div id="corpus-inv" class="hint">还没有语料。仓鼠无书可读。</div>
+    </section>
+  </div>
+
+  <div>
+    <section>
+      <h2>实验室</h2>
+      <div class="row"><span>当前仓鼠</span><span><b id="model-name">—</b> <button id="btn-rename" style="font-size:.7rem;padding:2px 8px;">改名</button></span></div>
+      <div class="row"><span>参数规模</span><span>28.84M</span></div>
+      <div class="row"><span>口味</span><span id="model-taste" class="hint">—</span></div>
+      <div class="row"><span>平均阅读遍数</span><b id="model-avg">0</b></div>
+      <div id="train-progress"><div></div></div>
+      <div class="hint" id="train-status">训练闲置中</div>
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <button id="btn-train" class="primary" style="flex:1">训练 10 秒（全部空闲显卡）</button>
+        <button id="btn-publish">发布为新版本</button>
+      </div>
+      <div style="margin-top:10px">
+        <div class="hint">已发布版本（点选用于试吃台 / 接单）：</div>
+        <div id="versions"></div>
+      </div>
+    </section>
+
+    <section style="margin-top:12px">
+      <h2>试吃台</h2>
+      <div class="row">
+        <select id="question-sel"></select>
+        <button id="btn-ask" class="primary">问它</button>
+        <button id="btn-again">再问一次</button>
+      </div>
+      <div id="answer-box">—</div>
+      <div class="hint" id="answer-meta"></div>
+      <h2 style="margin-top:14px">双版本对照</h2>
+      <div class="row">
+        <select id="cmp-a"></select>
+        <select id="cmp-b"></select>
+      </div>
+      <div class="cmp" style="margin-top:6px">
+        <div class="answer" id="cmp-a-box"><h4>—</h4><div>—</div></div>
+        <div class="answer" id="cmp-b-box"><h4>—</h4><div>—</div></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ================= 词块数据 ================= */
+const SOURCES = {
+  tieba:    { name: "贴吧",   cls: "tieba" },
+  jinjiang: { name: "晋江",   cls: "jinjiang" },
+  zhihu:    { name: "知乎",   cls: "zhihu" },
+  github:   { name: "GitHub", cls: "github" },
+};
+const POS = ["opening", "buildup", "answer", "closing"];
+const POS_NAME = { opening: "开场", buildup: "铺垫", answer: "回答", closing: "收尾" };
+
+const QUESTIONS = {
+  hello:   { name: "你好" },
+  file:    { name: "我按了三次保存，文件去哪了？" },
+  leave:   { name: "帮我写请假条" },
+};
+
+const CHUNKS = {
+  hello: {
+    zhihu:    { opening: "谢邀。", buildup: "人在实验室，刚跑完一组对照。", answer: "「你好」是一个足够经典的问候。", closing: "以上，希望能帮到你。" },
+    jinjiang: { opening: "夜深了。", buildup: "屏幕上忽然跳出一行字。", answer: "「……你好。」", closing: "他盯着那两个字，看了很久。" },
+    tieba:    { opening: "楼主好。", buildup: "一楼是我的。", answer: "你好个啥，有事说事。", closing: "散了吧散了吧。" },
+    github:   { opening: "Hi there.", buildup: "感谢你开启了这个 issue。", answer: "你好，请问能提供更详细的上下文吗？", closing: "该对话已被锁定为仅协作者可见。" },
+  },
+  file: {
+    zhihu:    { opening: "谢邀。", buildup: "我做了十年存储。", answer: "先看默认保存目录。", closing: "以上，利益相关。" },
+    jinjiang: { opening: "雨还在下。", buildup: "他握住了我的鼠标。", answer: "「你还记得我们第一次保存的地方吗？」", closing: "他没再说话。" },
+    tieba:    { opening: "楼主，", buildup: "我看了三遍帖子。", answer: "你倒是先搜文件名啊！", closing: "下次记得发图。" },
+    github:   { opening: "感谢反馈。", buildup: "我们尝试复现了三次。", answer: "请检查当前工作目录。", closing: "请附上最小复现步骤。" },
+  },
+  leave: {
+    zhihu:    { opening: "谢邀，人在工位。", buildup: "请假是一门学问。", answer: "建议写明事由、时长与交接人。", closing: "以上，祝获批。" },
+    jinjiang: { opening: "窗外的雨没有停。", buildup: "他提笔，字迹清瘦。", answer: "「今日身子不适，恐不能赴约。」", closing: "落款处，他顿了顿，终究只写了名字。" },
+    tieba:    { opening: "楼主又要请假。", buildup: "上周刚请过。", answer: "直接写「家里有事」，懂的都懂。", closing: "批不批看天意。" },
+    github:   { opening: "感谢提交。", buildup: "我们 review 了你的请假申请。", answer: "请在描述中补充：具体日期、持续时长。", closing: "该申请已被标记为 wontfix。" },
+  },
+};
+const GENERIC = { opening: "嗯。", buildup: "让我想想。", answer: "大概就是这样。", closing: "没了。" };
+
+/* 客户订单：验收看已发布版本的特征 */
+const ORDERS = [
+  { id: "cs",      name: "深夜客服",       desc: "有礼貌、能说完一句话（平均遍数 < 8 即可）", pay: 1,
+    check: v => v.avgRepeat < 8, fail: "它复读得太厉害，客户挂电话了。" },
+  { id: "moba",    name: "多人游戏工作室", desc: "接梗快、攻击性高（贴吧口味 ≥ 40%）", pay: 2,
+    check: v => (v.taste.tieba || 0) >= 0.4, fail: "它不够暴躁，队友觉得没有灵魂。" },
+  { id: "otome",   name: "乙女游戏工作室", desc: "擅长暧昧（晋江口味 ≥ 40%）", pay: 2,
+    check: v => (v.taste.jinjiang || 0) >= 0.4, fail: "它写不出暧昧，文案组集体沉默。" },
+  { id: "rhythm",  name: "节奏游戏公司",   desc: "稳定复读（平均遍数 ≥ 8）", pay: 3,
+    check: v => v.avgRepeat >= 8, fail: "它太稳定了，副歌没内味儿。" },
+];
+
+/* ================= 状态 ================= */
+const SAVE_KEY = "extremely-intelligent-save-v1";
+let S = null;
+
+function freshState() {
+  return {
+    money: 0,
+    totalClicks: 0,
+    cards: 0,                 // 显卡总数
+    cardBuys: 0,              // 购买次数（定价用）
+    nextPageId: 1,
+    corpus: {},               // pageId -> {source, quality}
+    inventory: [],            // 可读页实例 [pageId,...]（散装含重复）
+    reads: {},                // pageId -> 已读遍数（当前仓鼠）
+    versionNo: 0,
+    versions: [],             // 已发布版本
+    jobs: [],                 // {orderId, verNo}
+    buyCounts: {},            // "tieba:loose" -> n（定价用）
+    selVersion: -1,           // 试吃台选中版本（-1 = 当前仓鼠）
+    question: "hello",
+    named: false,
+    modelName: "仓鼠",
+    flags: {},                // 成就类
+    log: [],
+  };
+}
+
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) { S = Object.assign(freshState(), JSON.parse(raw)); return; }
+  } catch (e) {}
+  S = freshState();
+}
+
+/* ================= 派生数据 ================= */
+function cardPrice() { return Math.floor(20 * Math.pow(1.6, S.cardBuys)); }
+function servingCards() { return S.jobs.length; }
+function idleCards() { return S.cards - servingCards(); }
+
+/* 语料包定价：散装 5 块 10 页（约 40% 重复页），精选 20 块 10 页全新 */
+function corpusPrice(src, quality) {
+  const n = S.buyCounts[src + ":" + quality] || 0;
+  const base = quality === "loose" ? 5 : 20;
+  return Math.floor(base * Math.pow(1.35, n));
+}
+
+/* 口味：按各来源页面的已读遍数加权 */
+function tasteOf(reads) {
+  const t = {}; let total = 0;
+  for (const pid in reads) {
+    const p = S.corpus[pid];
+    if (!p) continue;
+    t[p.source] = (t[p.source] || 0) + reads[pid];
+    total += reads[pid];
+  }
+  if (total === 0) return {};
+  for (const k in t) t[k] = t[k] / total;
+  return t;
+}
+function totalReads(reads) {
+  let n = 0; for (const pid in reads) n += reads[pid]; return n;
+}
+function uniqueReadPages(reads) {
+  let n = 0; for (const pid in reads) if (reads[pid] > 0) n++; return n;
+}
+function avgRepeat(reads) {
+  const u = uniqueReadPages(reads);
+  return u === 0 ? 0 : totalReads(reads) / u;
+}
+function freshPagesCount() {
+  let n = 0;
+  for (const pid of S.inventory) if (!(S.reads[pid] > 0)) n++;
+  return n;
+}
+
+/* 当前仓鼠快照成「版本特征」 */
+function snapshotFeatures(reads) {
+  return { taste: tasteOf(reads), avgRepeat: avgRepeat(reads), total: totalReads(reads) };
+}
+
+/* ================= 赚钱 ================= */
+function clickKeyboard() {
+  S.money += 1;
+  S.totalClicks += 1;
+  if (S.totalClicks === 25) toast("攒够开训的钱了，去配点装备吧");
+  render();
+}
+
+/* ================= 商店 ================= */
+function buyCard() {
+  const p = cardPrice();
+  if (S.money < p) return;
+  S.money -= p; S.cards += 1; S.cardBuys += 1;
+  log(`搬回一张二手显卡，现在共 ${S.cards} 张。`);
+  save(); render();
+}
+function buyCorpus(src, quality) {
+  const p = corpusPrice(src, quality);
+  if (S.money < p) return;
+  S.money -= p;
+  S.buyCounts[src + ":" + quality] = (S.buyCounts[src + ":" + quality] || 0) + 1;
+  let fresh = 0, dup = 0;
+  for (let i = 0; i < 10; i++) {
+    if (quality === "loose" && i >= 6) {
+      // 重复页：复用该来源已有页（含本批新页），保证重复的一定是同来源
+      const own = Object.keys(S.corpus).filter(id => S.corpus[id].source === src);
+      if (own.length) {
+        const ref = own[Math.floor(Math.random() * own.length)];
+        S.inventory.push(Number(ref)); dup++;
+        continue;
+      }
+    }
+    const id = S.nextPageId++;
+    S.corpus[id] = { source: src, quality };
+    S.inventory.push(id);
+    fresh++;
+  }
+  log(`买入${SOURCES[src].name}${quality === "loose" ? "散装" : "精选"}语料：${fresh} 页新内容${dup ? `，${dup} 页重复` : ""}。`);
+  save(); render();
+}
+
+/* ================= 训练 ================= */
+let training = null; // {left, total, plan:[pageId...]}
+
+function startTrain() {
+  if (training) return;
+  if (idleCards() <= 0) { toast("没有空闲显卡"); return; }
+  if (S.inventory.length === 0) { toast("没有语料，仓鼠无书可读"); return; }
+  const pages = idleCards() * 10; // 每卡每秒 1 页 × 10 秒
+  const plan = [];
+  const unread = S.inventory.filter(pid => !(S.reads[pid] > 0));
+  const pool = [...unread];
+  let i = 0;
+  while (plan.length < pages) {
+    if (pool.length) {
+      plan.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    } else {
+      // 全读过了：循环重读库存实例
+      plan.push(S.inventory[i % S.inventory.length]); i++;
+    }
+  }
+  training = { left: 10, total: 10, plan, perSec: Math.ceil(pages / 10) };
+  log(`开训：${idleCards()} 张卡，预计读 ${pages} 页（新页 ${unread.length}）。`);
+  render();
+}
+function trainTick() {
+  if (!training) return;
+  training.left -= 1;
+  const batch = training.plan.splice(0, training.perSec);
+  for (const pid of batch) S.reads[pid] = (S.reads[pid] || 0) + 1;
+  const avg = avgRepeat(S.reads);
+  if (avg >= 3 && !S.flags.repeater) {
+    S.flags.repeater = true;
+    toast("它开始反复复读同一本书……");
+    log("警告：平均阅读遍数 ≥ 3，仓鼠出现复读倾向。");
+  }
+  if (training.left <= 0) {
+    const before = S.flags.repeater8;
+    if (avg >= 8 && !before) {
+      S.flags.repeater8 = true;
+      toast("极其极其极其极其极其");
+      log("警告：平均阅读遍数 ≥ 8，复读已无法逆转。节奏游戏公司可能会喜欢。");
+    }
+    training = null;
+    log(`训练结束。累计读 ${totalReads(S.reads)} 页次，平均 ${avg.toFixed(1)} 遍。`);
+  }
+  save(); render();
+}
+
+/* 发布：快照当前仓鼠为不可变版本 */
+function publish() {
+  if (totalReads(S.reads) === 0) { toast("还没读过任何页，发布不了"); return; }
+  S.versionNo += 1;
+  const feat = snapshotFeatures(S.reads);
+  const v = {
+    no: S.versionNo,
+    name: S.modelName + " v" + S.versionNo,
+    reads: JSON.parse(JSON.stringify(S.reads)),
+    taste: feat.taste, avgRepeat: feat.avgRepeat, total: feat.total,
+  };
+  S.versions.push(v);
+  if (S.selVersion === -1) S.selVersion = v.no;
+  log(`发布了 ${v.name}（读 ${v.total} 页次，平均 ${v.avgRepeat.toFixed(1)} 遍）。`);
+  save(); render();
+}
+
+/* ================= 拼装回答 ================= */
+/* 按版本口味抽来源，按位置拼句；avg≥3 偶发复读，avg≥8 必发 */
+function pickWeighted(taste, rnd) {
+  let r = rnd(), acc = 0;
+  const keys = Object.keys(taste);
+  for (const k of keys) { acc += taste[k]; if (r <= acc) return k; }
+  return keys[keys.length - 1];
+}
+/* 简易可种子随机 */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function compose(reads, qid, seed) {
+  const rnd = mulberry32(seed);
+  const taste = tasteOf(reads);
+  const avg = avgRepeat(reads);
+  const parts = [];
+  for (const pos of POS) {
+    let src = Object.keys(taste).length ? pickWeighted(taste, rnd) : "generic";
+    let text = (CHUNKS[qid][src] && CHUNKS[qid][src][pos]) || GENERIC[pos];
+    let used = CHUNKS[qid][src] && CHUNKS[qid][src][pos] ? src : "generic";
+    parts.push({ pos, text, source: used });
+  }
+  /* 复读处理：拼句之后 */
+  if (avg >= 3) {
+    const must = avg >= 8;
+    if (must || rnd() < 0.5) {
+      const idx = Math.floor(rnd() * parts.length);
+      const times = must ? 6 + Math.floor(rnd() * 7) : 2 + Math.floor(rnd() * 3);
+      const first = parts[idx].text.split(/[，。「」？！,.?!]/)[0] || parts[idx].text;
+      parts[idx] = { ...parts[idx], text: Array(Math.min(times, 12)).fill(first).join(""), repeat: true };
+      if (must && rnd() < 0.4) {
+        const j = (idx + 1 + Math.floor(rnd() * (parts.length - 1))) % parts.length;
+        parts[j] = { ...parts[j], text: "极其".repeat(2 + Math.floor(rnd() * 5)), repeat: true };
+      }
+    }
+  }
+  return { parts, avg, taste };
+}
+function renderParts(parts) {
+  return parts.map(p => {
+    const cls = "src-" + (SOURCES[p.source] ? SOURCES[p.source].cls : "generic");
+    const sname = SOURCES[p.source] ? SOURCES[p.source].name : "通用";
+    const tip = `${POS_NAME[p.pos]} · ${sname}`;
+    return `<span class="chunk${p.repeat ? " repeat-run" : ""}" title="${tip}"><span class="src-tag ${cls}" style="font-size:.62rem;padding:0 4px;min-width:0">${sname}</span> ${escapeHtml(p.text)}</span>`;
+  }).join(" ");
+}
+function escapeHtml(s) {
+  return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+/* 试吃台状态 */
+let lastAsk = null; // {qid, seed, verNo(-1=当前)}
+
+function askModel(again) {
+  const qid = S.question;
+  const seed = again && lastAsk ? lastAsk.seed + 1 : Math.floor(Math.random() * 1e9);
+  const verNo = S.selVersion;
+  const reads = verNo === -1 ? S.reads : (S.versions.find(v => v.no === verNo) || {}).reads;
+  if (!reads || totalReads(reads) === 0) { document.getElementById("answer-box").textContent = "它还没读过任何页，只会发出风扇的声音。"; return; }
+  const r = compose(reads, qid, seed);
+  lastAsk = { qid, seed, verNo };
+  document.getElementById("answer-box").innerHTML = renderParts(r.parts);
+  const vname = verNo === -1 ? "当前仓鼠（未发布）" : (S.versions.find(v => v.no === verNo) || {}).name;
+  document.getElementById("answer-meta").textContent =
+    `${vname} · 平均 ${r.avg.toFixed(1)} 遍 · 悬停词块可看出处 · 种子 ${seed}`;
+  renderCompare(qid, seed);
+}
+function renderCompare(qid, seed) {
+  for (const side of ["a", "b"]) {
+    const sel = document.getElementById("cmp-" + side);
+    const box = document.getElementById("cmp-" + side + "-box");
+    const no = Number(sel.value);
+    const v = S.versions.find(x => x.no === no);
+    if (!v) { box.innerHTML = `<h4>—</h4><div>—</div>`; continue; }
+    const r = compose(v.reads, qid, (seed || 1) + no * 7919);
+    box.innerHTML = `<h4>${escapeHtml(v.name)} · 平均 ${r.avg.toFixed(1)} 遍</h4><div>${renderParts(r.parts)}</div>`;
+  }
+}
+
+/* ================= 订单 ================= */
+function orderCheck(order, v) { return order.check({ taste: v.taste, avgRepeat: v.avgRepeat }); }
+function startOrder(orderId) {
+  const order = ORDERS.find(o => o.id === orderId);
+  if (!order) return;
+  if (S.jobs.length >= S.cards) { toast("没有空闲显卡接单"); return; }
+  if (S.jobs.some(j => j.orderId === orderId)) return;
+  const v = S.versions.find(x => x.no === S.selVersion);
+  if (!v) { toast("先在实验室发布并选中一个版本"); return; }
+  if (!orderCheck(order, v)) { toast(order.fail); log(`订单失败：${order.name}——${order.fail}`); return; }
+  S.jobs.push({ orderId, verNo: v.no });
+  if (!S.flags.firstOrder) {
+    S.flags.firstOrder = true;
+    toast("键盘终于可以歇会儿了");
+  }
+  if (orderId === "rhythm") log(`${v.name} 入职节奏游戏公司：副歌有了。`);
+  else if (orderId === "otome") log(`${v.name} 入职乙女游戏工作室：保存按钮这条线可以单独卖。`);
+  else if (orderId === "moba") log(`${v.name} 入职多人游戏工作室：我们终于有了真实的队友。`);
+  else log(`${v.name} 上岗深夜客服：已经比老板本人好沟通了。`);
+  save(); render();
+}
+function stopOrder(orderId) {
+  S.jobs = S.jobs.filter(j => j.orderId !== orderId);
+  save(); render();
+}
+function incomePerSec() {
+  return S.jobs.reduce((sum, j) => sum + (ORDERS.find(o => o.id === j.orderId) || { pay: 0 }).pay, 0);
+}
+
+/* ================= 日志 / toast ================= */
+function log(msg) {
+  S.log.unshift(msg);
+  if (S.log.length > 60) S.log.pop();
+}
+let toastTimer = null;
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.opacity = 1;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.opacity = 0; }, 2200);
+}
+
+/* ================= 渲染 ================= */
+function tasteText(taste) {
+  const ks = Object.keys(taste);
+  if (!ks.length) return "—";
+  return ks.sort((a, b) => taste[b] - taste[a])
+    .map(k => `${SOURCES[k].name} ${Math.round(taste[k] * 100)}%`).join(" / ");
+}
+function render() {
+  document.getElementById("money").textContent = Math.floor(S.money);
+  document.getElementById("income").textContent = incomePerSec();
+  document.getElementById("cards").textContent = S.cards;
+  document.getElementById("card-price").textContent = cardPrice();
+  document.getElementById("btn-buy-card").disabled = S.money < cardPrice();
+  document.getElementById("card-list").textContent =
+    S.cards ? `训练中可用 ${idleCards()} 张，接单中 ${servingCards()} 张` : "还没有显卡。先敲键盘攒钱。";
+
+  /* 语料店 */
+  const shop = document.getElementById("corpus-shop");
+  shop.innerHTML = "";
+  for (const src in SOURCES) {
+    const div = document.createElement("div");
+    div.className = "shop-item";
+    const lp = corpusPrice(src, "loose"), sp = corpusPrice(src, "select");
+    div.innerHTML = `<span class="name"><span class="src-tag src-${SOURCES[src].cls}">${SOURCES[src].name}</span></span>
+      <div class="meta">散装 10 页（约 4 页重复）/ 精选 10 页全新</div>
+      <div class="buy">
+        <button data-src="${src}" data-q="loose" ${S.money < lp ? "disabled" : ""}>散装 ${lp} 块</button>
+        <button data-src="${src}" data-q="select" ${S.money < sp ? "disabled" : ""}>精选 ${sp} 块</button>
+      </div>`;
+    shop.appendChild(div);
+  }
+  shop.querySelectorAll("button").forEach(b =>
+    b.addEventListener("click", () => buyCorpus(b.dataset.src, b.dataset.q)));
+
+  /* 库存 */
+  const inv = document.getElementById("corpus-inv");
+  if (!S.inventory.length) inv.textContent = "还没有语料。仓鼠无书可读。";
+  else {
+    const bySrc = {};
+    for (const pid of S.inventory) {
+      const p = S.corpus[pid]; if (!p) continue;
+      bySrc[p.source] = (bySrc[p.source] || 0) + 1;
+    }
+    inv.innerHTML = `共 ${S.inventory.length} 页实例（未读 ${freshPagesCount()}） · ` +
+      Object.keys(bySrc).map(k => `${SOURCES[k].name} ${bySrc[k]}`).join(" / ");
+  }
+
+  /* 实验室 */
+  document.getElementById("model-name").textContent = S.modelName + "（未发布）";
+  document.getElementById("model-taste").textContent = tasteText(tasteOf(S.reads));
+  document.getElementById("model-avg").textContent = avgRepeat(S.reads).toFixed(1);
+  const prog = document.querySelector("#train-progress > div");
+  if (training) {
+    prog.style.width = ((training.total - training.left) / training.total * 100) + "%";
+    document.getElementById("train-status").textContent =
+      `训练中：剩 ${training.left} 秒，本秒读 ${training.perSec} 页`;
+  } else {
+    prog.style.width = "0%";
+    document.getElementById("train-status").textContent = "训练闲置中";
+  }
+  document.getElementById("btn-train").disabled =
+    !!training || idleCards() <= 0 || S.inventory.length === 0;
+  document.getElementById("btn-publish").disabled = totalReads(S.reads) === 0;
+
+  /* 版本 */
+  const vbox = document.getElementById("versions");
+  vbox.innerHTML = "";
+  const cur = document.createElement("span");
+  cur.className = "ver-pill" + (S.selVersion === -1 ? " sel" : "");
+  cur.textContent = "当前仓鼠";
+  cur.addEventListener("click", () => { S.selVersion = -1; save(); render(); });
+  vbox.appendChild(cur);
+  for (const v of S.versions) {
+    const el = document.createElement("span");
+    el.className = "ver-pill" + (S.selVersion === v.no ? " sel" : "");
+    el.textContent = v.name;
+    el.addEventListener("click", () => { S.selVersion = v.no; save(); render(); });
+    vbox.appendChild(el);
+  }
+  for (const side of ["a", "b"]) {
+    const sel = document.getElementById("cmp-" + side);
+    const prev = sel.value;
+    sel.innerHTML = S.versions.map(v => `<option value="${v.no}">${escapeHtml(v.name)}</option>`).join("");
+    if (prev && S.versions.some(v => String(v.no) === prev)) sel.value = prev;
+    else if (S.versions.length) sel.value = String(S.versions[side === "a" ? 0 : S.versions.length - 1].no);
+  }
+
+  /* 订单 */
+  const obox = document.getElementById("orders");
+  obox.innerHTML = "";
+  for (const o of ORDERS) {
+    const active = S.jobs.some(j => j.orderId === o.id);
+    const div = document.createElement("div");
+    div.className = "order";
+    div.innerHTML = `<div class="title">${o.name} <span class="reward">+${o.pay} 块/秒</span></div>
+      <div class="desc">${o.desc}</div>`;
+    const btn = document.createElement("button");
+    if (active) { btn.textContent = "停止合作"; btn.addEventListener("click", () => stopOrder(o.id)); }
+    else {
+      btn.textContent = "用选中版本接单";
+      btn.disabled = S.jobs.length >= S.cards;
+      btn.addEventListener("click", () => startOrder(o.id));
+    }
+    div.appendChild(btn);
+    obox.appendChild(div);
+  }
+
+  /* 日志 */
+  document.getElementById("log").innerHTML =
+    S.log.map(l => `<div><span class="t">»</span>${escapeHtml(l)}</div>`).join("");
+}
+
+/* ================= 存档导入导出 ================= */
+function exportSave() {
+  const blob = new Blob([JSON.stringify(S, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "extremely-intelligent-save.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function importSave(file) {
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const data = JSON.parse(rd.result);
+      if (typeof data.money !== "number" || !data.corpus) throw new Error("bad save");
+      S = Object.assign(freshState(), data);
+      training = null; lastAsk = null;
+      save(); render();
+      toast("存档已导入");
+    } catch (e) { toast("存档文件读不懂，它可能来自另一个宇宙"); }
+  };
+  rd.readAsText(file);
+}
+
+/* ================= 主循环 ================= */
+function tick() {
+  if (training) trainTick();
+  const inc = incomePerSec();
+  if (inc > 0) { S.money += inc; save(); render(); }
+}
+
+/* ================= 初始化 ================= */
+function init() {
+  load();
+  const qsel = document.getElementById("question-sel");
+  qsel.innerHTML = Object.keys(QUESTIONS).map(q =>
+    `<option value="${q}">${QUESTIONS[q].name}</option>`).join("");
+  qsel.value = S.question;
+  qsel.addEventListener("change", () => { S.question = qsel.value; lastAsk = null; save(); render(); });
+
+  document.getElementById("keyboard").addEventListener("click", clickKeyboard);
+  document.getElementById("keyboard").addEventListener("keydown", e => { e.preventDefault(); clickKeyboard(); });
+  document.getElementById("btn-buy-card").addEventListener("click", buyCard);
+  document.getElementById("btn-train").addEventListener("click", startTrain);
+  document.getElementById("btn-publish").addEventListener("click", publish);
+  document.getElementById("btn-rename").addEventListener("click", () => {
+    const name = prompt("给仓鼠改个名字：", S.modelName);
+    if (name && name.trim()) { S.modelName = name.trim().slice(0, 12); save(); render(); }
+  });
+  document.getElementById("btn-ask").addEventListener("click", () => askModel(false));
+  document.getElementById("btn-again").addEventListener("click", () => askModel(true));
+  document.getElementById("cmp-a").addEventListener("change", () => renderCompare(S.question, lastAsk && lastAsk.seed));
+  document.getElementById("cmp-b").addEventListener("change", () => renderCompare(S.question, lastAsk && lastAsk.seed));
+  document.getElementById("btn-export").addEventListener("click", exportSave);
+  document.getElementById("btn-import").addEventListener("click", () => document.getElementById("import-file").click());
+  document.getElementById("import-file").addEventListener("change", e => {
+    if (e.target.files[0]) importSave(e.target.files[0]);
+    e.target.value = "";
+  });
+
+  /* 起名：不拦启动，默认「仓鼠」，想改名自己点 */
+  if (!S.named) {
+    S.named = true;
+    log(`你好，${S.modelName}。敲一下键盘，赚 1 块钱。`);
+    save();
+  }
+  render();
+  setInterval(tick, 1000);
+}
+init();
+</script>
+</body>
+</html>

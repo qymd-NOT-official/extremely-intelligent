@@ -759,6 +759,21 @@ function escapeHtml(s) {
 
 /* 试吃台状态 */
 let lastAsk = null; // {qid, seed, verNo(-1=当前)}
+// 编辑会清空本题，但保留上一抽，防止同类自由问题连续撞词。
+let previousDraw = null;
+
+function drawAnswer(reads, qid, again) {
+  let seed = again && lastAsk ? lastAsk.seed + 1 : Math.floor(Math.random() * 1e9);
+  // 有限次重抽，不干预模型自身的复读机制。
+  for (let attempt = 0; ; attempt++, seed++) {
+    if (seed === previousDraw?.seed) continue;
+    const result = compose(reads, qid, seed);
+    const core = result.parts.find(p => p.pos === "answer").text;
+    if (attempt < 12 && core === previousDraw?.core) continue;
+    previousDraw = { seed, core };
+    return { seed, result };
+  }
+}
 
 function clearAnswer() {
   lastAsk = null;
@@ -777,11 +792,10 @@ function askModel(again) {
   const question = document.getElementById("prompt").value.trim();
   if (!question) { toast("先写个问题，或者挑一道例题"); return; }
   const qid = matchTopic(question);
-  const seed = again && lastAsk ? lastAsk.seed + 1 : Math.floor(Math.random() * 1e9);
   const verNo = S.selVersion;
   const reads = verNo === -1 ? S.reads : (S.versions.find(v => v.no === verNo) || {}).reads;
-  if (!reads || totalReads(reads) === 0) { document.getElementById("answer-box").textContent = "它还没读过任何页，只会发出风扇的声音。"; return; }
-  const r = compose(reads, qid, seed);
+  if (!reads || totalReads(reads) === 0) { clearAnswer(); document.getElementById("answer-box").textContent = "它还没读过任何页，只会发出风扇的声音。"; return; }
+  const {seed, result:r} = drawAnswer(reads, qid, again);
   lastAsk = { qid, seed, verNo };
   const badge = document.getElementById("recipe");
   badge.hidden = !r.recipe;
@@ -793,15 +807,14 @@ function askModel(again) {
   renderCompare();
 }
 function renderCompare() {
-  const qid = lastAsk?.qid ?? matchTopic(document.getElementById("prompt").value);
-  const seed = lastAsk?.seed ?? 1;
   for (const side of ["a", "b"]) {
     const sel = document.getElementById("cmp-" + side);
     const box = document.getElementById("cmp-" + side + "-box");
+    if (!lastAsk) { box.textContent = "问它后在这里对照"; continue; }
     const no = Number(sel.value);
     const v = no === -1 ? { name:"当前仓鼠", reads:S.reads } : S.versions.find(x => x.no === no);
     if (!v || !totalReads(v.reads)) { box.innerHTML = `<h4>—</h4><div>—</div>`; continue; }
-    const r = compose(v.reads, qid, seed);
+    const r = compose(v.reads, lastAsk.qid, lastAsk.seed);
     box.innerHTML = `<h4>${escapeHtml(v.name)} · 平均 ${r.avg.toFixed(1)} 遍</h4>${r.recipe ? `<b>✦ ${r.recipe}</b>` : ""}<div>${renderParts(r.parts)}</div>`;
   }
 }
@@ -1008,7 +1021,7 @@ function importSave(file) {
       const data = JSON.parse(rd.result);
       if (typeof data.money !== "number" || !data.corpus) throw new Error("bad save");
       S = Object.assign(freshState(), data);
-      training = null; lastAsk = null;
+      training = null; lastAsk = null; previousDraw = null;
       for (const sel of document.querySelectorAll(".cmp select")) sel.dataset.rebuild = "1";
       save(); render(); resetQuestion();
       toast("存档已导入");

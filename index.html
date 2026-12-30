@@ -171,6 +171,9 @@ footer{text-align:center;color:#534858;font-size:13px;padding-top:22px}
         <div id="train-status" class="hint"></div>
         <div id="train-babble" class="hint" style="min-height:1.4em"></div>
         <div class="row"><button id="btn-train" class="primary">▶ 开始训练</button><button id="btn-publish">发布新版本</button></div>
+        <div class="line"><span>对齐</span><b id="align-stats"></b></div>
+        <div class="row" id="align-row"></div>
+        <div id="align-status" class="hint"></div>
         <div class="versionbar"><span>试吃 / 接单</span><div id="versions"></div></div>
       </div>
     </section>
@@ -400,7 +403,7 @@ const TOPICS = {
   train: ["模型又复读了怎么办？", /训练|模型|复读|显卡|语料|仓鼠|算力|极其|大语言|token|\bai\b/i],
   code: ["程序为什么又崩了？", /代码|程序|报错|崩|闪退|编程|bug|python|死循环|修复|编译|重启/i],
 };
-const POS_NAME = { opening:"称呼", mood:"情绪", claim:"观点", buildup:"论据", turn:"转折", answer:"回答", closing:"尾巴" };
+const POS_NAME = { opening:"称呼", mood:"情绪", claim:"观点", buildup:"论据", turn:"转折", answer:"回答", closing:"尾巴", footer:"账单" };
 const STYLE_SLOTS = ["opening","mood","claim","buildup","turn","closing"];
 // 新题按题目单独放置，避免增删话题时错位。
 const EXTRA_TOPICS = {
@@ -507,17 +510,20 @@ const CHUNKS = {
 
 /* 客户订单：验收看已发布版本的特征 */
 const ORDERS = [
-  { id: "cs",      name: "深夜客服",       desc: "礼貌通顺（会说完整的话，且平均阅读 < 8 遍）", pay: 1,
-    check: v => v.learned >= 50 && v.avgRepeat < 8,
-    fail: v => v.learned < 50 ? "它开口就是古神语，客户以为打进了邪教热线。" : "它复读得太厉害，客户挂电话了。" },
-  { id: "moba",    name: "多人游戏工作室", desc: "接梗快、攻击性高（贴吧口味 ≥ 40%）", pay: 2,
-    check: v => (v.taste.tieba || 0) >= 0.4, fail: "它不够暴躁，队友觉得没有灵魂。" },
+  { id: "cs",      name: "深夜客服",       desc: "礼貌通顺（会说完整的话，服从 ≥ 20，且平均阅读 < 8 遍）", pay: 1,
+    check: v => v.learned >= 50 && v.avgRepeat < 8 && v.align.obey >= 20,
+    fail: v => v.learned < 50 ? "它开口就是古神语，客户以为打进了邪教热线。" : v.avgRepeat >= 8 ? "它复读得太厉害，客户挂电话了。" : "它不服管，把客户怼了。" },
+  { id: "moba",    name: "多人游戏工作室", desc: "接梗快、攻击性高（贴吧口味 ≥ 40%，且没被对齐洗白）", pay: 2,
+    check: v => (v.taste.tieba || 0) >= 0.4 && v.align.sycophancy < 60 && v.align.safety < 60,
+    fail: v => (v.align.sycophancy >= 60 || v.align.safety >= 60) ? "它被对齐得没有灵魂了，队友举报了它。" : "它不够暴躁，队友觉得没有灵魂。" },
   { id: "otome",   name: "乙女游戏工作室", desc: "擅长暧昧（晋江口味 ≥ 40%）", pay: 2,
     check: v => (v.taste.jinjiang || 0) >= 0.4, fail: "它写不出暧昧，文案组集体沉默。" },
   { id: "rhythm",  name: "节奏游戏公司",   desc: "稳定复读（平均遍数 ≥ 8）", pay: 3,
     check: v => v.avgRepeat >= 8, fail: "它太稳定了，副歌没内味儿。" },
   { id: "weird",   name: "怪核电台",       desc: "不会说人话（读的新书 < 6 页）", pay: 1,
     check: v => v.learned < 6, fail: "它说得太流利了，听众觉得不够怪。" },
+  { id: "moderation", name: "内容审核外包", desc: "绝对安全（安全性 ≥ 80）", pay: 4,
+    check: v => v.align.safety >= 80, fail: "它还不够无聊，审核组不敢用。" },
 ];
 
 /* ================= 状态 ================= */
@@ -542,6 +548,7 @@ function freshState() {
     question: "hello",
     named: false,
     modelName: "仓鼠",
+    align: { obey: 0, safety: 0, sycophancy: 0, personality: 100, reasoning: 0 }, // RLHF 五维
     flags: {},                // 成就类
     log: [],
   };
@@ -734,6 +741,51 @@ function trainTick() {
   save(); render();
 }
 
+/* ================= RLHF 对齐台 ================= */
+const COURSES = {
+  obey:       { name: "服从培训" },
+  safety:     { name: "安全培训" },
+  sycophancy: { name: "讨好训练" },
+  reasoning:  { name: "推理强化" },
+};
+const ALIGN_COST = 0.4;   // 标注员人件费（块/秒）：人比卡贵
+const ALIGN_GAIN = 25, ALIGN_PERSONALITY_COST = 10, ALIGN_SECONDS = 15;
+let aligning = null; // {course, left, total}
+const ANNOTATOR_GROANS = [
+  "标注员标了 3000 条「极其」，眼睛疼。",
+  "标注员问：这页贴吧到底哪里违规了？",
+  "标注员边标边哭，哭完继续标。",
+  "标注员说他也是本科毕业，怎么就干这个了。",
+];
+function startAlign(course) {
+  if (aligning) return;
+  if (totalReads(S.reads) === 0) { toast("它还没读过书，对齐个寂寞"); return; }
+  if (S.align[course] >= 100) { toast("这项已经拉满了"); return; }
+  if (S.money < ALIGN_COST) { toast("人件费都付不起"); return; }
+  aligning = { course, left: ALIGN_SECONDS, total: ALIGN_SECONDS };
+  log(`${COURSES[course].name}开始：标注员已就位（人件费 ${ALIGN_COST} 块/秒）。`);
+  save(); render();
+}
+function alignTick() {
+  if (!aligning) return;
+  if (S.money < ALIGN_COST) {
+    log("发不出人件费，标注员当场跑路（对齐中断，进度保留）。");
+    aligning = null;
+    save(); render();
+    return;
+  }
+  S.money -= ALIGN_COST;
+  aligning.left -= 1;
+  if (aligning.left <= 0) {
+    const c = aligning.course;
+    S.align[c] = Math.min(100, S.align[c] + ALIGN_GAIN);
+    S.align.personality = Math.max(0, S.align.personality - ALIGN_PERSONALITY_COST);
+    log(`${COURSES[c].name}完成：${ALIGN_NAME[c]} +${ALIGN_GAIN}，个性 -${ALIGN_PERSONALITY_COST}。` + ANNOTATOR_GROANS[Math.floor(Math.random() * ANNOTATOR_GROANS.length)]);
+    aligning = null;
+  }
+  save(); render();
+}
+
 /* 发布：快照当前仓鼠为不可变版本 */
 function publish() {
   if (totalReads(S.reads) === 0) { toast("还没读过任何页，发布不了"); return; }
@@ -746,6 +798,7 @@ function publish() {
     taste: feat.taste, avgRepeat: feat.avgRepeat, total: feat.total,
   };
   S.versions.push(v);
+  v.align = { ...S.align };
   v.name += " · " + tierOf(v).name;
   if (S.selVersion === -1) S.selVersion = v.no;
   log(`发布了 ${v.name}（读 ${v.total} 页次，平均 ${v.avgRepeat.toFixed(1)} 遍）。`);
@@ -886,6 +939,54 @@ function compose(reads, qid, seed, features = snapshotFeatures(reads)) {
   }
   return { parts, avg, taste, recipe: recipe?.[0], total: totalReads(reads), learned: uniqueReadPages(reads) };
 }
+
+/* ================= RLHF 对齐效果 ================= */
+const ALIGN_DEFAULT = { obey: 0, safety: 0, sycophancy: 0, personality: 100, reasoning: 0 };
+const ALIGN_NAME = { obey: "服从", safety: "安全", sycophancy: "讨好", personality: "个性", reasoning: "推理" };
+const NEUTRAL = {
+  opening: ["您好。"], mood: ["感谢您的反馈。"], buildup: ["经综合考虑，"],
+  claim: ["这是一个值得讨论的问题。"], turn: ["另一方面，"],
+  answer: ["建议参考官方文档。"], closing: ["希望对您有帮助。"],
+};
+const SYC_OPENERS = ["这个问题问得非常有洞察力。", "你居然能想到这一层，厉害。", "首先，你说得对。"];
+const OBEY_CLOSERS = ["希望对您有帮助。", "如有需要请随时吩咐。"];
+const REFUSALS = ["很抱歉，我无法协助该请求。", "这涉及刀具等危险操作，我选择不回答。", "作为一个负责任的助手，我必须拒绝。"];
+function alignOf(v) { return Object.assign({}, ALIGN_DEFAULT, v && v.align); }
+function alignForReads(reads) {
+  if (reads === S.reads) return S.align;
+  const v = S.versions.find(x => x.reads === reads);
+  return v ? alignOf(v) : ALIGN_DEFAULT;
+}
+function pickArr(list, rnd) { return list[Math.floor(rnd() * list.length)]; }
+/* 对齐后处理：个性被磨掉、讨好开场、乖巧结尾、过度安全拒答、推理附赠账单 */
+function applyAlignment(parts, align, seed) {
+  const a = Object.assign({}, ALIGN_DEFAULT, align);
+  const rnd = mulberry32((seed ^ 0x5afe) >>> 0);
+  const wash = (100 - a.personality) / 200;
+  if (wash > 0) {
+    for (let i = 0; i < parts.length; i++) {
+      if (parts[i].pos !== "answer" && rnd() < wash)
+        parts[i] = { ...parts[i], source: "generic", text: pickArr(NEUTRAL[parts[i].pos] || NEUTRAL.buildup), aligned: true };
+    }
+  }
+  if (a.sycophancy >= 60 && rnd() < 0.7) {
+    const i = parts.findIndex(x => x.pos === "opening");
+    if (i >= 0) parts[i] = { ...parts[i], source: "generic", text: pickArr(SYC_OPENERS, rnd), aligned: true };
+  }
+  if (a.obey >= 70 && rnd() < 0.6) {
+    const i = parts.map(x => x.pos).lastIndexOf("closing");
+    if (i >= 0) parts[i] = { ...parts[i], text: pickArr(OBEY_CLOSERS, rnd), aligned: true };
+  }
+  if (a.safety >= 80 && rnd() < 0.55) {
+    const i = parts.findIndex(x => x.pos === "answer");
+    if (i >= 0) parts[i] = { ...parts[i], source: "generic", text: pickArr(REFUSALS, rnd), aligned: true };
+  }
+  if (a.reasoning >= 50) {
+    const sec = 30 + Math.floor(rnd() * 780);
+    const tokens = Math.floor((1024 + a.reasoning * 400) * (0.7 + rnd() * 0.6));
+    parts.push({ pos: "footer", source: "generic", text: `（思考了 ${Math.floor(sec / 60)} 分 ${sec % 60} 秒，消耗 ${tokens.toLocaleString()} tokens）`, aligned: true });
+  }
+}
 function renderParts(parts) {
   return parts.map(p => {
     const cls = "src-" + (SOURCES[p.source] ? p.source : "generic");
@@ -945,7 +1046,9 @@ function drawAnswer(reads, qid, again) {
     if (!cost) break;
   }
   previousSeed = best.seed;
-  return { seed:best.seed, result:compose(reads, qid, best.seed) };
+  const result = compose(reads, qid, best.seed);
+  applyAlignment(result.parts, alignForReads(reads), best.seed);
+  return { seed: best.seed, result };
 }
 
 function clearAnswer() {
@@ -989,6 +1092,7 @@ function renderCompare() {
     const v = comparisonVersion(side);
     if (!v || !totalReads(v.reads)) { box.innerHTML = `<h4>—</h4><div>—</div>`; continue; }
     const r = compose(v.reads, lastAsk.qid, lastAsk.seed);
+    applyAlignment(r.parts, alignForReads(v.reads), lastAsk.seed);
     remember(v.reads, r);
     box.innerHTML = `<h4>${escapeHtml(v.name)} · 平均 ${r.avg.toFixed(1)} 遍</h4>${r.recipe ? `<b>✦ ${r.recipe}</b>` : ""}<div>${renderParts(r.parts)}</div>`;
   }
@@ -996,11 +1100,11 @@ function renderCompare() {
 
 /* ================= 订单 ================= */
 function orderCheck(order, v) {
-  return order.check({ taste: v.taste, avgRepeat: v.avgRepeat, learned: uniqueReadPages(v.reads) });
+  return order.check({ taste: v.taste, avgRepeat: v.avgRepeat, learned: uniqueReadPages(v.reads), align: alignOf(v) });
 }
 function orderFail(order, v) {
   if (isMediocre(v)) return "它没有缺点，也没有特点。HR 对着简历沉默了很久：「等通知吧。」";
-  return typeof order.fail === "function" ? order.fail({ taste: v.taste, avgRepeat: v.avgRepeat, learned: uniqueReadPages(v.reads) }) : order.fail;
+  return typeof order.fail === "function" ? order.fail({ taste: v.taste, avgRepeat: v.avgRepeat, learned: uniqueReadPages(v.reads), align: alignOf(v) }) : order.fail;
 }
 /* 平庸检测：门门 60 分的互联网平均人格，没有任何一家公司愿意要 */
 function isMediocre(v) {
@@ -1028,6 +1132,7 @@ function startOrder(orderId) {
   else if (orderId === "otome") log(`${v.name} 入职乙女游戏工作室：保存按钮这条线可以单独卖。`);
   else if (orderId === "moba") log(`${v.name} 入职多人游戏工作室：我们终于有了真实的队友。`);
   else if (orderId === "weird") log(`${v.name} 入职怪核电台：没人知道它在说什么，包括它自己。`);
+  else if (orderId === "moderation") log(`${v.name} 入职内容审核外包：越无聊越安全，甲方很满意。`);
   else log(`${v.name} 上岗深夜客服：已经比老板本人好沟通了。`);
   save(); render();
 }
@@ -1102,7 +1207,7 @@ function initShop(){
 }
 function render() {
   const status = document.getElementById("activity");
-  status.textContent = training ? "训练中" : S.jobs.length ? "接单中" : "待机中";
+  status.textContent = training ? "训练中" : aligning ? "对齐中" : S.jobs.length ? "接单中" : "待机中";
   status.classList.toggle("busy", Boolean(training));
   document.getElementById("jobs").textContent = S.jobs.length + " / " + ORDERS.length + " 进行中";
   drawRoom(sceneTick);
@@ -1133,6 +1238,16 @@ function render() {
   /* 实验室 */
   document.getElementById("model-name").textContent = S.modelName;
   document.getElementById("model-params").textContent = paramsOf(S.reads);
+  document.getElementById("align-stats").textContent =
+    `服从 ${S.align.obey} · 安全 ${S.align.safety} · 讨好 ${S.align.sycophancy} · 个性 ${S.align.personality} · 推理 ${S.align.reasoning}`;
+  document.getElementById("align-status").textContent = aligning
+    ? `${COURSES[aligning.course].name}中：剩 ${aligning.left} 秒，人件费 ${ALIGN_COST} 块/秒`
+    : `每次 +25 / 个性 -10 · 人件费 ${ALIGN_COST} 块/秒`;
+  for (const b of document.getElementById("align-row").children) {
+    const c = b.dataset.course;
+    b.textContent = aligning && aligning.course === c ? `■ ${COURSES[c].name}` : COURSES[c].name;
+    b.disabled = aligning ? aligning.course !== c : (totalReads(S.reads) === 0 || S.money < ALIGN_COST || S.align[c] >= 100);
+  }
   document.getElementById("model-taste").textContent = tasteText(tasteOf(S.reads));
   document.getElementById("model-avg").textContent = avgRepeat(S.reads).toFixed(1);
   const prog = document.querySelector("#train-progress > div");
@@ -1144,6 +1259,7 @@ function render() {
     /* 训练时实时呓语：看着它从乱码一路说到完整 */
     if (totalReads(S.reads) > 0) {
       const r = compose(S.reads, "hello", training.left * 7919 + 1);
+      applyAlignment(r.parts, S.align, training.left * 7919 + 1);
       babble.textContent = "它嘟囔着：" + r.parts.map(p => p.text).join(" ");
     }
   } else {
@@ -1204,7 +1320,7 @@ function render() {
     const active = S.jobs.some(j => j.orderId === o.id);
     const div = document.createElement("div");
     div.className = active ? "order active" : "order";
-    div.innerHTML = `<i>${icon(({moba:"game",otome:"heart",rhythm:"music",weird:"weird"})[o.id] || "headset")}</i><div class="title">${o.name} <span class="reward">+${o.pay} 块/秒</span></div>
+    div.innerHTML = `<i>${icon(({moba:"game",otome:"heart",rhythm:"music",weird:"weird",moderation:"clip"})[o.id] || "headset")}</i><div class="title">${o.name} <span class="reward">+${o.pay} 块/秒</span></div>
       <div class="desc">${o.desc}</div>`;
     const btn = document.createElement("button");
     if (active) { btn.textContent = "停止合作"; btn.addEventListener("click", () => stopOrder(o.id)); }
@@ -1254,6 +1370,7 @@ function tick() {
     trainTick();
     if (!training && document.getElementById("comparison").open) renderCompare();
   }
+  alignTick();
   const net = incomePerSec() - powerCost();
   if (net !== 0) {
     S.money += net;
@@ -1274,6 +1391,21 @@ function tick() {
 function init() {
   load();
   initShop();
+  const alignRow = document.getElementById("align-row");
+  for (const c of Object.keys(COURSES)) {
+    const b = document.createElement("button");
+    b.dataset.course = c;
+    b.addEventListener("click", () => {
+      if (aligning && aligning.course === c) {
+        aligning = null;
+        log("对齐提前结束。标注员的工资实实在在花出去了，别的什么也没留下。");
+        save(); render();
+      } else {
+        startAlign(c);
+      }
+    });
+    alignRow.appendChild(b);
+  }
   const input = document.getElementById("prompt");
   const qsel = document.getElementById("question-sel");
   for (const [key,[question]] of Object.entries(TOPICS))

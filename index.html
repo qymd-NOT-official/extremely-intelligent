@@ -169,6 +169,7 @@ footer{text-align:center;color:#534858;font-size:13px;padding-top:22px}
         <div class="line"><span>平均阅读</span><b><span id="model-avg"></span> 遍</b></div>
         <div id="train-progress"><div></div></div>
         <div id="train-status" class="hint"></div>
+        <div id="train-babble" class="hint" style="min-height:1.4em"></div>
         <div class="row"><button id="btn-train" class="primary">▶ 开始训练 · 10 秒</button><button id="btn-publish">发布新版本</button></div>
         <div class="versionbar"><span>试吃 / 接单</span><div id="versions"></div></div>
       </div>
@@ -1064,12 +1065,19 @@ function render() {
   document.getElementById("model-taste").textContent = tasteText(tasteOf(S.reads));
   document.getElementById("model-avg").textContent = avgRepeat(S.reads).toFixed(1);
   const prog = document.querySelector("#train-progress > div");
+  const babble = document.getElementById("train-babble");
   if (training) {
     prog.style.width = ((training.total - training.left) / training.total * 100) + "%";
     document.getElementById("train-status").textContent =
       `训练中：剩 ${training.left} 秒，本秒读 ${training.perSec} 页`;
+    /* 训练时实时呓语：看着它从乱码一路说到完整 */
+    if (totalReads(S.reads) > 0) {
+      const r = compose(S.reads, "hello", training.left * 7919 + 1);
+      babble.textContent = "它嘟囔着：" + r.parts.map(p => p.text).join(" ");
+    }
   } else {
     prog.style.width = "0%";
+    babble.textContent = "";
     document.getElementById("train-status").textContent = !S.cards ? "先买一张二手显卡，再挑一包语料。" : !S.inventory.length ? "给仓鼠买点书，就能开训了。" : !idleCards() ? "显卡都在接单中。" : `准备就绪 · 将使用全部 ${idleCards()} 张空闲显卡`;
   }
   document.getElementById("btn-train").disabled =

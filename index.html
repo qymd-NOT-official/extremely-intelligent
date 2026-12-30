@@ -84,7 +84,7 @@ select{min-width:0;flex:1;background:#fffef6}
 #answer-box i{width:35px;margin-right:9px}
 .src-tag{padding:2px 4px;font-size:12px;border-radius:3px;font-weight:bold}
 .src-tieba{background:#a8dcfd}.src-jinjiang{background:#ffc1d8}.src-zhihu{background:#bdc5ff}.src-github{background:#b9dfa2}.src-generic{background:#eee9dd}
-.chunk{cursor:help}.chunk:hover{background:#fff4c7}.repeat-run{color:var(--bad)}
+.chunk{cursor:help}.chunk:hover{background:#fff4c7}.repeat-run{color:var(--bad)}.babble{opacity:.72;font-style:italic}
 summary{cursor:pointer;font-weight:bold;margin-top:9px}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:6px}
 .order{display:grid;grid-template-columns:36px 1fr;column-gap:10px;row-gap:5px;align-items:center}
@@ -680,6 +680,11 @@ function trainTick() {
   const batch = training.plan.splice(0, training.perSec);
   for (const pid of batch) S.reads[pid] = (S.reads[pid] || 0) + 1;
   const avg = avgRepeat(S.reads);
+  if (totalReads(S.reads) >= 14 && !S.flags.firstSentence) {
+    S.flags.firstSentence = true;
+    toast("它说出完整的话了！");
+    log("里程碑：它说出完整的话了。趁它还记得，多问几句吧。");
+  }
   if (avg >= 3 && !S.flags.repeater) {
     S.flags.repeater = true;
     toast("它开始反复复读同一本书……");
@@ -754,6 +759,27 @@ function matchTopic(input) {
     Object.keys(TOPICS).filter(k=>k!=="hello").find(k => TOPICS[k][1].test(s)) ||
     (TOPICS.hello[1].test(s) ? "hello" : "other");
 }
+/* 语言萌发期：读得太少时词块会退化。乱码 → 蹦字 → 短语 → 完整的话 */
+const GIBBERISH = "#@！%￥&*？~阿巴吱唔呃……".split("");
+function gibberish(rnd) {
+  const n = 3 + Math.floor(rnd() * 7);
+  let s = "";
+  for (let i = 0; i < n; i++) s += GIBBERISH[Math.floor(rnd() * GIBBERISH.length)];
+  return s;
+}
+function babyWords(text, rnd) {
+  const chars = [...text.replace(/[^\u4e00-\u9fa5a-zA-Z]/g, "")];
+  if (!chars.length) return "吱？";
+  const n = Math.min(chars.length, 1 + Math.floor(rnd() * 3));
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(chars[Math.floor(rnd() * chars.length)]);
+  return out.join("…") + "…";
+}
+function toddlerPhrase(text) {
+  const head = text.split(/[，。「」？！；,.?!;]/)[0];
+  return head.length >= 2 ? head + "……" : text;
+}
+
 function compose(reads, qid, seed, features = snapshotFeatures(reads)) {
   const rnd = mulberry32(seed);
   const {taste, avgRepeat: avg} = features;
@@ -783,6 +809,16 @@ function compose(reads, qid, seed, features = snapshotFeatures(reads)) {
   }
   draw("answer");
   draw("closing");
+  /* 语言萌发期：读得还不够，话说不完整（按总读页量，新页也算营养） */
+  const learned = totalReads(reads);
+  if (learned < 14) {
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i], r = rnd();
+      if (learned < 4 && r < 0.7) parts[i] = { ...p, text: gibberish(rnd), babble: true };
+      else if (learned >= 4 && learned < 8 && r < 0.5) parts[i] = { ...p, text: babyWords(p.text, rnd), babble: true };
+      else if (learned >= 8 && r < 0.3) parts[i] = { ...p, text: toddlerPhrase(p.text), babble: true };
+    }
+  }
   /* 复读处理：拼句之后 */
   if (avg >= 3) {
     const must = avg >= 8;
@@ -797,14 +833,14 @@ function compose(reads, qid, seed, features = snapshotFeatures(reads)) {
       }
     }
   }
-  return { parts, avg, taste, recipe: recipe?.[0] };
+  return { parts, avg, taste, recipe: recipe?.[0], total: totalReads(reads) };
 }
 function renderParts(parts) {
   return parts.map(p => {
     const cls = "src-" + (SOURCES[p.source] ? p.source : "generic");
     const sname = SOURCES[p.source] ? SOURCES[p.source].name : "通用";
     const tip = `${POS_NAME[p.pos]} · ${sname}`;
-    return `<span class="chunk${p.repeat ? " repeat-run" : ""}" title="${tip}"><span class="src-tag ${cls}" >${sname}</span> ${escapeHtml(p.text)}</span>`;
+    return `<span class="chunk${p.repeat ? " repeat-run" : ""}${p.babble ? " babble" : ""}" title="${tip}"><span class="src-tag ${cls}" >${sname}</span> ${escapeHtml(p.text)}</span>`;
   }).join(" ");
 }
 function escapeHtml(s) {
@@ -889,8 +925,9 @@ function askModel(again) {
   badge.textContent = r.recipe ? "✦ 隐藏配方 · " + r.recipe : "";
   document.getElementById("answer-box").innerHTML = renderParts(r.parts);
   const vname = verNo === -1 ? "当前仓鼠（未发布）" : (S.versions.find(v => v.no === verNo) || {}).name;
+  const stage = r.total < 4 ? "乱码期" : r.total < 8 ? "蹦字期" : r.total < 14 ? "学语期" : null;
   document.getElementById("answer-meta").textContent =
-    `${vname} · 平均 ${r.avg.toFixed(1)} 遍 · ${qid === "other" ? "没听懂，正在硬答" : "悬停词块可看出处"} · 种子 ${seed}`;
+    `${vname} · 平均 ${r.avg.toFixed(1)} 遍${stage ? " · " + stage : ""} · ${qid === "other" ? "没听懂，正在硬答" : "悬停词块可看出处"} · 种子 ${seed}`;
   renderCompare();
 }
 function renderCompare() {

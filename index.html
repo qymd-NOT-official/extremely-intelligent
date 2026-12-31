@@ -2461,7 +2461,9 @@ function render() {
     btnTrain.textContent = secs ? `▶ 开始训练 · 约 ${secs} 秒` : "▶ 开始训练";
     btnTrain.disabled = idleCards() <= 0 || S.inventory.length === 0;
   }
-  document.getElementById("btn-publish").disabled = totalReads(S.reads) === 0;
+  const btnPub = document.getElementById("btn-publish");
+  btnPub.disabled = totalReads(S.reads) === 0;
+  btnPub.classList.toggle("ready", !S.versions.length && totalReads(S.reads) > 0);
 
   /* 版本 */
   for (const side of ["a", "b"]) {

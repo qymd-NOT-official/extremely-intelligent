@@ -326,6 +326,8 @@ button.gate{border:2px solid var(--ink);border-radius:7px;box-shadow:inset 0 3px
 .mission{flex:1;border-left:2px dotted #bfaa8a;padding-left:15px}
 #tip,.coach{font-size:13px;color:#6d5049}
 #skip{border:0;box-shadow:none;background:transparent;font-size:21px;min-width:24px;padding:0;color:#755656}
+@keyframes pubPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,180,70,.95)}50%{box-shadow:0 0 0 8px rgba(255,180,70,0)}}
+#btn-publish.ready{animation:pubPulse 1.1s infinite;background:var(--honey);border-color:var(--ink)}
 #next,#guide-toggle{background:var(--honey)}
 #guide-toggle{width:100%;margin-top:14px}
 #handbook{width:min(520px,94vw);--bar:#99e0bc}

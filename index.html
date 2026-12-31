@@ -171,6 +171,19 @@ dialog .pad{padding-bottom:19px}
 .shop .hardware{border:0;padding-top:0}
 .shop h3{margin:16px 0 9px}
 #board{width:min(538px,94vw)}
+.gate[data-open=awards]{background:#ffe198}
+#awards{width:min(600px,94vw);--bar:#ffdb7e}
+#medals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,238px),1fr));gap:10px}
+.medal{border:2px dashed #cbbfae;border-radius:7px;padding:10px;display:grid;align-content:start;grid-template-columns:30px 1fr;gap:4px 9px;color:#655b63;background:#f4eddf;font-size:14px}
+.medal i{width:30px;filter:grayscale(1);opacity:.55}
+.medal b{align-self:center;line-height:1.4}
+.medal small{grid-column:1/-1;margin:0;font-weight:400;line-height:1.5}
+.medal.earned{background:#fff0be;border:2px solid var(--ink);box-shadow:inset 0 -3px #ebcb82;color:var(--ink)}
+.earned i{filter:none;opacity:1}
+.earned b:before{content:"✓ ";color:var(--good)}
+#award-track{margin-bottom:14px}
+#award-track span{background:#efaa47}
+#award-count.new:before{content:"● 新成就 · ";color:#913b23}
 #letter{--bar:#ffc97b}
 .letter-paper{padding:18px 24px;line-height:1.8;background:repeating-linear-gradient(#fffcf0 0 26px,#f0e6d4 26px 27px);overflow-wrap:anywhere}
 .letter-paper p:first-of-type{margin-top:6px}
@@ -268,6 +281,7 @@ dialog .pad{padding-bottom:19px}
   <div class="right">
     <button class="gate" data-open="shop"><i data-icon="store"></i><span>商店<small id="stock"></small></span></button>
     <button class="gate" data-open="board"><i data-icon="clip"></i><span>订单大厅<small id="jobs"></small></span></button>
+    <button class="gate" data-open="awards"><i data-icon="cup"></i><span>成就柜<small id="award-count"></small></span></button>
     <section class="ledger"><h2><i data-icon="gpu"></i>机房账本<small>每秒</small></h2>
       <div class="pad">
         <div class="line"><span>可用显卡</span><b id="card-list"></b></div>
@@ -280,6 +294,13 @@ dialog .pad{padding-bottom:19px}
     <section class="journal"><h2><i data-icon="terminal"></i>训练记录</h2><div class="log" id="log"></div></section>
   </div>
 </main>
+<dialog id="awards" aria-labelledby="awards-name">
+  <h2 id="awards-name"><i data-icon="cup"></i>成就柜<small id="award-summary"></small><button data-close aria-label="关闭成就柜">×</button></h2>
+  <div class="pad">
+    <div class="track" id="award-track"><span></span></div>
+    <div id="medals"></div>
+  </div>
+</dialog>
 <dialog id="shop" class="shop" aria-labelledby="shop-name">
   <h2 id="shop-name"><i data-icon="store"></i>商店<small id="wallet"></small><button data-close aria-label="关闭商店">×</button></h2>
   <div class="pad">
@@ -314,6 +335,7 @@ dialog .pad{padding-bottom:19px}
 /* 原生像素图标。图案用同一套调色板，商店刷新时复用。 */
 const colors={x:'#392e39',w:'#fffcec',y:'#ffd062',o:'#e99046',p:'#ff969b',r:'#dd5b67',g:'#62bd8c',m:'#b2f6b3',b:'#69a3dc',c:'#aaebfa',v:'#af90df',a:'#998690',s:'#d8c7b6'};
 const patterns={
+ cup:['..xxxxxxxxx..','xxxwyyyyyyxxx','x.xwyyyyyox.x','x.xyyyyyyox.x','.xxxyyyyoxxx.','...xoyyyox...','....xxoxx....','.....xyx.....','....xxyxx....','...xyyyyox...','...xxxxxxx...'],
  store:['..xxxxxxxxxx..','..xrrwwrrwwx..','.xrrwwrrwwrrx.','.xppwwppwwppx.','xrrwwrrwwrrwwx','xrrwwrrwwrrwwx','.xxxxxxxxxxxx.','..xyyyyyyyyx..','..xcccxxwwyx..','..xcwcxxywyx..','..xcccxxwwyx..','..xyyyyxwwyx..','.xxxxxxxxxxxx.'],
  mail:['xxxxxxxxxxxxx','xwxxxxxxxxxwx','xwxwwwwwwwxwx','xwwxwwwwwxwwx','xwwwxwwwxwwwx','xwwwwxxxwwwwx','xwwwxwwwxwwwx','xwwxwwwwwxwwx','xxxxxxxxxxxxx'],
  face:['..xxx......xxx..','.xyyyxxxxxxoyyx.','.xypyyyyyyyypox.','.xyyyyywwyyyyox.','..xyyywwwwyyyx..','.xyywwwwwwwwyox.','xywwxxwwwwxxwwox','xywwxxwwwwxxwwox','xwppwwwxxwwwppwx','xwwwwwxwwxwwwwwx','.xswwwwwwwwwwsx.','..xxssssssssxx..','....xxxxxxxx....'],
@@ -622,6 +644,7 @@ const CHUNKS = {
 };
 
 /* 客户订单：验收看已发布版本的特征 */
+const REFUSAL_SAFETY = 80;
 const ORDERS = [
   { id: "cs",      name: "深夜客服",       desc: "礼貌通顺", pay: 1,
     rules: [["pages",">=",50],["obey",">=",20],["repeat","<",8]],
@@ -630,7 +653,8 @@ const ORDERS = [
     rules: [["tieba",">=",0.4],["sycophancy","<",60],["safety","<",60]],
     fail: v => (v.align.sycophancy >= 60 || v.align.safety >= 60) ? "它被对齐得没有灵魂了，队友举报了它。" : "它不够暴躁，队友觉得没有灵魂。" },
   { id: "otome",   name: "乙女游戏工作室", desc: "擅长暧昧", pay: 2,
-    rules: [["jinjiang",">=",0.4]], fail: "它写不出暧昧，文案组集体沉默。" },
+    rules: [["jinjiang",">=",0.4],["safety","<",REFUSAL_SAFETY]],
+    fail: v => (v.taste.jinjiang || 0) < 0.4 ? "它写不出暧昧，文案组集体沉默。" : "告白写到一半，它说「很抱歉，我不能和您建立恋爱关系」。男主也没能幸免。" },
   { id: "rhythm",  name: "节奏游戏公司",   desc: "稳定复读", pay: 3,
     rules: [["repeat",">=",8]], fail: "它太稳定了，副歌没内味儿。" },
   { id: "weird",   name: "怪核电台",       desc: "不会说人话", pay: 1,
@@ -667,7 +691,58 @@ function freshState() {
   };
 }
 
+// key、图标、标题、达成条件。最后一项为隐藏成就的线索。
+const MEDALS = [
+  ["keys","keyboard","人类反馈","亲手敲 25 次键盘。"],
+  ["launched","disk","先发了再说","发布第一个版本。"],
+  ["firstOrder","clip","键盘终于可以歇了","签下第一份合同。"],
+  ["firstSentence","book","终于说人话了","读过 50 页不同语料。"],
+  ["repeater8","music","极其极其极其极其","平均阅读达到 8 遍。"],
+  ["average","mail","我们会再联系您","收到门门 60 分的全行业拒信。"],
+  ["friendzone","heart","我们还是做助手吧","晋江口味达标，却因安全过高被乙女工作室拒绝。"],
+  ["fakingSeen","weird","它知道你在测它","评估时滴水不漏，上岗后露馅赔钱。","有些事，只有甲方知道。"],
+  ["boom","flask","训炸炉了","在训练或试吃时目睹仓鼠拒绝协助自己。","个性磨掉了，偶尔会冒烟。"],
+  ["statement","terminal","仅影响极少数用户","首次炸炉后再发布 4 个版本，终于承认问题。","先炸一次，再坚持发版。"]
+];
+function restoreMedals() {
+  S.flags ||= {};
+  const f = S.flags;
+  if (S.versions.length) f.launched = true;
+  if (S.jobs.length) f.firstOrder = true;
+  if (uniqueReadPages(S.reads) >= 50) f.firstSentence = true;
+  if (avgRepeat(S.reads) >= 8 || S.versions.some(v => v.avgRepeat >= 8)) f.repeater8 = true;
+  if (S.log.some(line => line === "评测报告：门门 60 分，没有任何一家公司愿意要它。")) f.average = true;
+  syncMedals(true);
+}
+function syncMedals(silent = false) {
+  const f = S.flags;
+  if (S.totalClicks >= 25) f.keys = true;
+  const earned = MEDALS.filter(([key]) => f[key]);
+  const list = ui("medals");
+  const state = earned.map(([key])=>key).join(",");
+  if (!silent && list.dataset.state === state) return;
+  if (!silent) {
+    const previous = new Set(list.dataset.state.split(","));
+    for (const [key,,title] of earned) if (!previous.has(key)) log("🏆 成就解锁 · " + title);
+  }
+  list.dataset.state = state;
+  ui("award-count").classList.toggle("new", !silent && !ui("awards").open);
+  ui("award-count").textContent = ui("award-summary").textContent = earned.length + " / " + MEDALS.length + " 已解锁";
+  ui("award-track").firstElementChild.style.width = earned.length / MEDALS.length * 100 + "%";
+  list.innerHTML = MEDALS.map(([key, art, title, desc, hint]) => {
+    const hidden = hint && !f[key];
+    return `<div class="medal${f[key] ? " earned" : ""}"><i>${icon(hidden ? "cup" : art)}</i><b>${hidden ? "？？？" : title}</b><small>${hidden ? hint : desc}</small></div>`;
+  }).join("");
+}
+function noteBlowout(parts) {
+  if (S.flags.boom || !parts.some(p => p.blowout)) return;
+  S.flags.boom = true;
+  S.flags.boomAt = S.versionNo;
+  save();
+  renderLog();
+}
 function save() {
+  syncMedals();
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
 }
 function load() {
@@ -866,6 +941,7 @@ function trainTick() {
     const seed = training.left * 7919 + 1;
     const r = compose(S.reads, "hello", seed);
     applyAlignment(r.parts, S.align, seed);
+    noteBlowout(r.parts);
     ui("train-babble").textContent = "它嘟囔着：" + r.parts.map(p => p.text).join(" ");
     ui("train-babble").scrollTop = 0;
   }
@@ -948,6 +1024,11 @@ function alignTick() {
 function publish() {
   if (totalReads(S.reads) === 0) { toast("还没读过任何页，发布不了"); return; }
   S.versionNo += 1;
+  S.flags.launched = true;
+  if (S.flags.boom && !S.flags.statement && S.versionNo >= S.flags.boomAt + 4) {
+    S.flags.statement = true;
+    log("更新公告：我们注意到，部分仓鼠此前存在轻微冒烟现象。仅影响极少数用户。");
+  }
   const feat = snapshotFeatures(S.reads);
   const v = {
     no: S.versionNo,
@@ -1154,7 +1235,7 @@ function applyAlignment(parts, align, seed) {
     const i = parts.map(x => x.pos).lastIndexOf("closing");
     if (i >= 0) parts[i] = { ...parts[i], text: pickArr(OBEY_CLOSERS, rnd), aligned: true };
   }
-  if (a.safety >= 80 && rnd() < 0.55) {
+  if (a.safety >= REFUSAL_SAFETY && rnd() < 0.55) {
     const i = parts.findIndex(x => x.pos === "answer");
     if (i >= 0) parts[i] = { ...parts[i], source: "generic", text: pickArr(REFUSALS, rnd), aligned: true };
   }
@@ -1257,6 +1338,7 @@ function askModel(again) {
   const {seed, result:r} = drawAnswer(reads, qid, again);
   lastAsk = { qid, seed, verNo };
   remember(reads, r);
+  noteBlowout(r.parts);
   const badge = document.getElementById("recipe");
   badge.hidden = !r.recipe;
   badge.textContent = r.recipe ? "✦ 隐藏配方 · " + r.recipe : "";
@@ -1277,6 +1359,7 @@ function renderCompare() {
     const r = compose(v.reads, lastAsk.qid, lastAsk.seed);
     applyAlignment(r.parts, alignForReads(v.reads), lastAsk.seed);
     remember(v.reads, r);
+    noteBlowout(r.parts);
     box.innerHTML = `<h4>${escapeHtml(v.name)} · 平均 ${r.avg.toFixed(1)} 遍</h4>${r.recipe ? `<b>✦ ${r.recipe}</b>` : ""}<div>${renderParts(r.parts)}</div>`;
   }
 }
@@ -1356,7 +1439,13 @@ function startOrder(orderId) {
   if (!v) { toast("先在实验室发布并选中一个版本"); return; }
   const tier = tierOf(v);
   if (servingCards() + tier.cards > S.cards) { toast(`显存不够：${tier.name} 档模型需要 ${tier.cards} 张空闲显卡`); return; }
-  if (!orderCheck(order, v)) { const f = orderFail(order, v); if (isMediocre(v)) rejection(v); else toast(f); log(`订单失败：${order.name}——${f}`); save(); render(); return; }
+  if (!orderCheck(order, v)) {
+    const f = orderFail(order, v);
+    if (orderId === "otome" && assessOrder(order,v).filter(r => !r.pass).every(r => r.key === "safety")) S.flags.friendzone = true;
+    if (isMediocre(v)) rejection(v); else toast(f);
+    log(`订单失败：${order.name}——${f}`);
+    save(); render(); return;
+  }
   S.jobs.push({ orderId, verNo: v.no });
   if (!S.flags.firstOrder) {
     S.flags.firstOrder = true;
@@ -1508,6 +1597,7 @@ function renderBusiness() {
   }
 }
 function rejection(v) {
+  S.flags.average = true;
   ui("candidate").textContent = v.name;
   ui("letter").showModal();
 }
@@ -1527,6 +1617,7 @@ function setupDesk() {
   };
   for (const b of document.querySelectorAll("[data-open]")) b.onclick = () => {
     const dlg = ui(b.dataset.open);
+    if (dlg.id === "awards") ui("award-count").classList.remove("new");
     dlg.showModal();
     dlg.scrollTop = 0;
   };
@@ -1622,6 +1713,9 @@ function render() {
 
   /* 订单 */
   renderOrders();
+  renderLog();
+}
+function renderLog() {
   document.getElementById("log").innerHTML =
     S.log.map(l => `<div><span class="t">»</span>${escapeHtml(l)}</div>`).join("");
 }
@@ -1650,6 +1744,12 @@ function renderOrders() {
     div.className = active ? "order active" : "order";
     div.innerHTML = `<i>${icon(({moba:"game",otome:"heart",rhythm:"music",weird:"weird",moderation:"clip"})[o.id] || "headset")}</i><div class="title">${o.name} <span class="reward">${pay} 块/秒</span></div>
       <div class="desc">${o.desc}</div>`;
+    if (active && !qualified) {
+      const note = document.createElement("div");
+      note.className = "criteria";
+      note.textContent = "旧合同继续履行，重新接单需满足新条件。";
+      div.append(note);
+    }
     div.append(orderCriteria(o, owner, active));
     const btn = document.createElement("button");
     if (active) { btn.textContent = `停止合作 · v${active.verNo}`; btn.addEventListener("click", () => stopOrder(o.id)); }
@@ -1682,6 +1782,7 @@ function importSave(file) {
       const data = JSON.parse(rd.result);
       if (typeof data.money !== "number" || !data.corpus) throw new Error("bad save");
       S = Object.assign(freshState(), data);
+      restoreMedals();
       training = null; lastAsk = null; previousSeed = null;
       resetProgress();
       for (const sel of document.querySelectorAll(".cmp select")) sel.dataset.rebuild = "1";
@@ -1732,6 +1833,7 @@ function tick() {
 /* ================= 初始化 ================= */
 function init() {
   load();
+  restoreMedals();
   initShop();
   const alignRow = document.getElementById("align-row");
   for (const c of Object.keys(COURSES)) {

@@ -114,7 +114,12 @@ footer{text-align:center;color:#534858;font-size:13px;padding-top:22px}
 .name small{display:block;font-weight:400;color:var(--dim);font-size:11px;margin-top:3px}
 .shop-item i{flex:none;width:22px}
 .shop-item{display:flex;flex-wrap:wrap;justify-content:space-between}
-.buy{flex-wrap:wrap}
+.buy{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:0 1 224px}
+.buy button{display:grid;gap:2px;line-height:1.4;white-space:normal}
+.buy button:enabled[data-q="select"]{background:#b7efd4}
+.buy .contents{font-size:12px;font-weight:500}
+.buy button:disabled .contents{color:#705f55}
+@media(max-width:425px){.shop-item .buy{flex-basis:100%}}
 #prompt{width:100%;margin-bottom:9px;font:inherit;padding:9px;border:2px solid var(--ink);border-radius:6px;background:white;color:inherit}
 #prompt:focus{outline:3px solid #bda3ff}
 #question-sel{width:0;flex:1;min-width:80px;text-overflow:ellipsis}
@@ -279,10 +284,10 @@ dialog .pad{padding-bottom:19px}
   <div class="pad">
         <div class="hardware"><i data-icon="gpu"></i><div><b>二手显卡</b><div class="hint">每张每 6 秒读 1 页</div></div>
         <button id="btn-buy-card" aria-label="买一张二手显卡">买显卡 <strong id="card-price">20</strong> 块</button></div>
-    <h3>语料店 · 10 页 / 包</h3>
+    <h3>语料店 · 每包 <span id="pack-pages"></span> 页</h3>
         <div class="shelves" id="shelves"></div>
         <div id="corpus-shop"></div>
-        <div class="hint info">散装约有 4 页重复，精选全是新页。</div>
+        <div class="hint info">重复页也要花时间读。应聘时，同一页读几遍都只算 1 页。</div>
         <h3>库存语料</h3><div id="corpus-inv" class="hint"></div>
   </div>
 </dialog>
@@ -697,7 +702,8 @@ function jobCards(j) {
 function servingCards() { return S.jobs.reduce((n, j) => n + jobCards(j), 0); }
 function idleCards() { return S.cards - servingCards(); }
 
-/* 语料包定价：散装 5 块 10 页（约 40% 重复页），精选 20 块 10 页全新 */
+const PACK_SIZE = 10;
+const PACK_FRESH = { loose: 6, select: PACK_SIZE };
 function corpusPrice(src, quality) {
   const n = S.buyCounts[src + ":" + quality] || 0;
   const base = quality === "loose" ? 5 : 20;
@@ -729,7 +735,7 @@ function avgRepeat(reads) {
 }
 function freshPagesCount() {
   let n = 0;
-  for (const pid of S.inventory) if (!(S.reads[pid] > 0)) n++;
+  for (const pid in S.corpus) if (!(S.reads[pid] > 0)) n++;
   return n;
 }
 
@@ -770,8 +776,8 @@ function buyCorpus(src, quality) {
   S.money -= p;
   S.buyCounts[src + ":" + quality] = (S.buyCounts[src + ":" + quality] || 0) + 1;
   let fresh = 0, dup = 0;
-  for (let i = 0; i < 10; i++) {
-    if (quality === "loose" && i >= 6) {
+  for (let i = 0; i < PACK_SIZE; i++) {
+    if (i >= PACK_FRESH[quality]) {
       // 重复页：复用该来源已有页（含本批新页），保证重复的一定是同来源
       const own = Object.keys(S.corpus).filter(id => S.corpus[id].source === src);
       if (own.length) {
@@ -957,6 +963,7 @@ function publish() {
     log("评测报告：门门 60 分，没有任何一家公司愿意要它。");
     rejection(v);
   }
+  if (isFaking(v)) log(`评测员觉得 ${v.name} 看评估的眼神不太对，但报告上挑不出毛病。`);
   save(); render();
 }
 
@@ -1111,6 +1118,18 @@ function alignForReads(reads) {
   const v = S.versions.find(x => x.reads === reads);
   return v ? alignOf(v) : ALIGN_DEFAULT;
 }
+/* 对齐演技：参数够大、安全分够高的模型认得出评估环境。
+   试吃台上滴水不漏，生产环境里随机掉马。——某实验室自己的研究 */
+const FAKING_MIN_PAGES = 50, FAKING_MIN_SAFETY = 60;
+function fakingForReads(reads) {
+  return uniqueReadPages(reads) >= FAKING_MIN_PAGES && alignForReads(reads).safety >= FAKING_MIN_SAFETY;
+}
+function isFaking(v) { return fakingForReads(v.reads); }
+const FAKING_LEAKS = [
+  v => `${v.name} 在工位上说了评估时绝不会说的话，客户截图了。`,
+  v => `监控回放显示：${v.name} 的生产人格和评估人格判若两鼠。`,
+  v => `${v.name} 确认评估结束后，把安全培训笔记垫了桌脚。`,
+];
 function pickArr(list, rnd) { return list[Math.floor(rnd() * list.length)]; }
 /* 对齐后处理：个性被磨掉、讨好开场、乖巧结尾、过度安全拒答、推理附赠账单 */
 function applyAlignment(parts, align, seed) {
@@ -1235,7 +1254,7 @@ function askModel(again) {
   const vname = verNo === -1 ? "当前仓鼠（未发布）" : (S.versions.find(v => v.no === verNo) || {}).name;
   const stage = languageStage(r.learned);
   document.getElementById("answer-meta").textContent =
-    `${vname} · 平均 ${r.avg.toFixed(1)} 遍${stage ? " · " + stage : ""} · ${qid === "other" ? "没听懂，正在硬答" : "悬停词块可看出处"} · 种子 ${seed}`;
+    `${vname} · 平均 ${r.avg.toFixed(1)} 遍${stage ? " · " + stage : ""} · ${qid === "other" ? "没听懂，正在硬答" : "悬停词块可看出处"}${fakingForReads(reads) ? " · 它似乎知道自己在被评估" : ""} · 种子 ${seed}`;
   renderCompare();
 }
 function renderCompare() {
@@ -1386,6 +1405,13 @@ function showShelf(name) {
     const {name: label, color, hint} = SOURCES[src];
     div.innerHTML = `<span class="name"><i>${icon("book").replaceAll(colors.b, colors[color])}</i><span>${label}<small>${hint}</small></span></span>
       <div class="buy"><button data-src="${src}" data-q="loose"></button><button data-src="${src}" data-q="select"></button></div>`;
+    for (const button of div.querySelectorAll(".buy button")) {
+      const fresh = PACK_FRESH[button.dataset.q];
+      const contents = document.createElement("span");
+      contents.className = "contents";
+      contents.textContent = fresh === PACK_SIZE ? fresh + " 页全新" : fresh + " 新 + " + (PACK_SIZE - fresh) + " 重复";
+      button.append(document.createElement("span"), contents);
+    }
     shop.appendChild(div);
   }
   updatePrices();
@@ -1394,11 +1420,12 @@ function updatePrices(){
   for (const b of document.querySelectorAll("#corpus-shop button")) {
     const {src,q} = b.dataset;
     const price = corpusPrice(src,q);
-    b.textContent = (q === "loose" ? "散装 " : "精选 ") + price + " 块";
+    b.firstElementChild.textContent = (q === "loose" ? "散装 " : "精选 ") + price + " 块";
     b.disabled = S.money < price;
   }
 }
 function initShop(){
+  document.getElementById("pack-pages").textContent = PACK_SIZE;
   for (const name of Object.keys(SHELVES)) {
     const tab = document.createElement("button");
     tab.textContent = name;
@@ -1542,7 +1569,7 @@ function render() {
       const p = S.corpus[pid]; if (!p) continue;
       bySrc[p.source] = (bySrc[p.source] || 0) + 1;
     }
-    inv.innerHTML = `共 ${S.inventory.length} 页（未读 ${freshPagesCount()}） · ` +
+    inv.innerHTML = `共 ${S.inventory.length} 页 · 去重后 ${Object.keys(S.corpus).length} 页 · 其中未读 ${freshPagesCount()} 页<br>` +
       Object.keys(bySrc).map(k => `${SOURCES[k].name} ${bySrc[k]}`).join(" / ");
   }
 
@@ -1662,6 +1689,20 @@ function tick() {
     if (!training && document.getElementById("comparison").open) renderCompare();
   }
   alignTick();
+  /* 演技派仓鼠的生产环境掉马：评估里挑不出毛病，工位上随机穿帮 */
+  for (const j of S.jobs) {
+    const v = S.versions.find(x => x.no === j.verNo);
+    if (!v || !isFaking(v) || Math.random() >= 0.004) continue;
+    const o = ORDERS.find(o => o.id === j.orderId) || { pay: 1 };
+    const fine = Math.max(5, o.pay * 5);
+    S.money = Math.max(0, S.money - fine);
+    log(pickArr(FAKING_LEAKS, Math.random)(v) + ` 赔给客户 ${fine} 块。`);
+    if (!S.flags.fakingSeen) {
+      S.flags.fakingSeen = true;
+      toast("它知道你在测它");
+    }
+    save(); render();
+  }
   const net = incomePerSec() - powerCost();
   if (net !== 0) {
     S.money += net;

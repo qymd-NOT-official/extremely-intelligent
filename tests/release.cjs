@@ -1,6 +1,6 @@
 // 在仓库根目录运行 node tests/release.cjs。隔离游戏状态，不读写浏览器存档。
 const assert=require('assert'),fs=require('fs'),s=fs.readFileSync('index.html','utf8');
-new Function("assert",fs.readFileSync('release.js','utf8')+fs.readFileSync('desk.js','utf8')+s.slice(s.indexOf('const SOURCES ='),s.lastIndexOf('init();'))+`
+new Function("assert",fs.readFileSync('benchmark.js','utf8')+fs.readFileSync('release.js','utf8')+fs.readFileSync('desk.js','utf8')+s.slice(s.indexOf('const SOURCES ='),s.lastIndexOf('init();'))+`
 const nodes={},document={getElementById(id){return nodes[id]??={dataset:{},classList:{toggle(){}},firstElementChild:{style:{}},showModal(){}}},querySelectorAll(){return []}},icon=()=>"",localStorage={setItem(){}},confirm=()=>true;
 render=()=>{};renderCompany=()=>{};toast=()=>{};alignTick=()=>{};
 S=freshState();restorePhone();restoreMedals();S.cards=2;S.money=100;S.reads={1:30};S.corpus={1:{source:'tieba',quality:'loose'}};
@@ -40,5 +40,26 @@ sample.align.reasoning=0;assert.equal(launchDebate(sample)[0].debate,'live');
 sample.license='open';assert.equal(launchDebate(sample)[0].debate,'open');
 sample.pitch=0;S.ops.faith=49;assert.equal(launchDebate(sample).length,0);
 S.ops.faith=50;assert.equal(launchDebate(sample)[0].replies.length,2);
+renderBench=()=>{};
+S=freshState();restorePhone();restoreMedals();
+S.money=900;S.cards=6;S.examArmed=true;S.align.safety=80;S.align.obey=25;
+for(let i=1;i<=200;i++){S.reads[i]=1;S.corpus[i]={source:"github",quality:"select"};S.inventory.push(i)}
+Math.random=()=>0.5;
+ui('publish-license').value='closed';ui('service').value='later';ui('pitch').value='0';
+runBench(-1,'blind');runBench(-1,'official');
+assert.equal(S.money,740);assert(S.flags.benchGap);assert.deepEqual(S.feed,[]);
+ui('pitch-score').value='official';publish(campaign());
+const scored=S.versions[0];
+assert.equal(scored.bench.blind.total,67);assert.equal(scored.promoted.official,83);
+assert(!scored.announcement.includes('第三方盲测'));assert(!S.draftReport);
+assert.equal(leakRate(scored),.008);
+assert(!orderCheck(ORDERS.find(o=>o.id==='cs'),scored));
+assert(orderCheck(ORDERS.find(o=>o.id==='moderation'),scored));
+publicize(scored,'both');assert(scored.gapReported);
+assert(!scored.announcement.includes('第三方盲测'));
+runBench(-1,'official');assert(candidate().bench.official);
+S.reads[1]++;assert(!candidate().bench.official);
+S.money=39;runBench(-1,'official');assert.equal(S.money,39);
+console.log('OK benchmarks / trial / announcement / gap');
 console.log('OK release / cards / offline / old saves / 6 pitches');
 `)(assert)

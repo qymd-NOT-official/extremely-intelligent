@@ -30,9 +30,12 @@ function campaign() {
   const name = S.modelName+" v"+(S.versionNo+1)+" · "+tier.name+(open?" · 开源":"");
   const access = open ? "权重即日起开放下载，电费由社区承担。" : live ? "即日起向公众开放服务。" : "即将推出。今天先向公众开放这份公告。";
   const fresh = !S.versions.some(v=>v.total>=totalReads(S.reads));
-  return {style,title,open,live,tier,name,fresh,heat,faith,outrage,copy:name+"\n"+copy+"\n"+access};
+  const scores=displayScores(candidate(),ui("pitch-score").value);
+  const headline=scoreLine(scores);
+  return {scores,style,title,open,live,tier,name,fresh,heat,faith,outrage,copy:name+"\n"+copy+"\n"+(headline?headline+"\n":"")+access};
 }
 function previewLaunch() {
+  scoreOptions(ui("pitch-score"),candidate());
   const c = campaign();
   ui("service-row").hidden = c.open;
   ui("announcement").textContent = c.copy;
@@ -52,6 +55,7 @@ function announceVersion(v,c) {
   v.live = c.live;
   v.tested = false;
   v.pitch = c.style;
+  v.promoted = c.scores;
   v.announcement = c.copy;
   v.hype = c.fresh ? c.heat : 0;
   if (c.fresh) {
@@ -62,7 +66,7 @@ function announceVersion(v,c) {
   if (S.flags.teasers>=3) S.flags.notYet = true;
   if (c.open || c.live) welcomeUsers(v);
   else postNews([{site:"zhihu",author:1,no:v.no,text:"请问在哪里可以用到贵司刚发布的模型？目前只找到了三篇技术报告和一段采访。",why:"发布会 · 尚未部署"}]);
-  postNews([{site:"weibo",official:true,no:v.no,text:c.copy,why:"发布会 · "+c.title}, ...launchDebate(v)]);
+  postNews([{site:"weibo",official:true,no:v.no,text:c.copy,why:"发布会 · "+c.title}, ...scoreBuzz(v,c.scores), ...launchDebate(v)]);
   log(c.title+" · "+serviceState(v));
 }
 function welcomeUsers(v) {
@@ -125,6 +129,7 @@ function initLaunch() {
   ui("launch").onchange=previewLaunch;
   ui("btn-publish").onclick=()=>{
     ui("service").value="later";
+    scoreOptions(ui("pitch-score"),candidate(),true);
     previewLaunch();
     ui("launch").showModal();
   };

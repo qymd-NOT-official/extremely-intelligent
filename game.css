@@ -229,7 +229,7 @@ button.gate[data-open=bench]{background:#cfe3ff}
 }
 
 /* 公司菜单和经营指标 */
-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:15px}
+nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:15px}
 button.gate{border:2px solid var(--ink);border-radius:7px;box-shadow:inset 0 3px #fff7,inset 0 -4px #392e3920,3px 3px #544353;background:#a9ddff;text-align:left;padding:8px 10px;gap:11px;font-size:16px;white-space:normal}
 .gate i{width:32px}.gate small{display:block;font-size:12px;font-weight:500;line-height:1.35}
 .company{--bar:#ffbd98}
@@ -286,3 +286,32 @@ button.gate{border:2px solid var(--ink);border-radius:7px;box-shadow:inset 0 3px
 .replies summary{cursor:pointer;font-weight:bold;color:#705197;padding:3px 0}
 .replies div{margin-top:5px;padding:6px 9px;background:#f4ecfa;border-left:3px solid #c2a5e2;line-height:1.6}
 .replies b{color:#714780;margin-right:8px}
+
+/* 评测中心 */
+
+#bench{--bar:#bcd8fc;width:min(94vw,584px)}
+.report-choose{margin:0 0 12px}
+.report-choose b{font-size:13px;white-space:nowrap}
+.report-choose select,.launch-grade select,#bench-list select{flex:1;min-width:0}
+.launch-grade label{font-weight:bold;font-size:13px}
+.score-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.metric{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:4px;padding:10px 5px 12px;border:2px solid;border-radius:7px;text-align:center;font-size:14px;box-shadow:0 3px #d6c6a6}
+.metric.official{background:#ffe6a0}.metric.blind{background:#bdebd8}.metric.sat{background:#e3d5fa}
+.metric strong{font:900 35px/1.2 Consolas,monospace;text-shadow:2px 2px #fff9}
+.metric button,.metric small{font-size:13px;padding:4px}
+.metric small{margin:auto 0}
+.bench-paper{border:1px solid #bca98b;background:#fffefa;padding:11px 14px;margin:10px 0;border-radius:6px}
+.bench-paper h3{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px}
+.bench-paper .track{--fill:#69c6a3}
+.bench-paper .stat:nth-child(3n) .track{--fill:#a694e6}
+.bench-paper .stat:nth-child(3n+1) .track{--fill:#efad5e}
+.bench-note{padding:10px 0 0;font-size:14px}
+@media(max-width:1100px){nav button.gate{gap:5px;padding:7px 4px}nav .gate i{width:23px}nav .gate small{font-size:11px}}
+@media(max-width:710px){nav{grid-template-columns:repeat(3,1fr)}nav button.gate{flex-direction:row;gap:6px;padding:6px;font-size:14px}}
+@media(max-width:470px){
+ .score-grid{gap:5px}.metric{font-size:12px;padding:7px 1px 9px}.metric strong{font-size:29px}
+ .metric button,.metric small{font-size:11px;padding:3px 1px;white-space:normal}
+ .launch-grade,.report-choose,#bench-list .row{flex-wrap:nowrap}
+ .launch-grade{gap:4px}.launch-grade select{font-size:13px;padding:5px}
+ #bench .pad{padding:10px}.bench-paper{padding:9px}
+}

@@ -68,8 +68,11 @@ h3{font-size:15px;margin:13px 0 4px}
 .line{font-size:14px;justify-content:space-between;margin-top:5px}
 .line>span{color:var(--dim);flex:none}
 .line b{text-align:right}
-#train-progress{height:15px;border:2px solid var(--ink);border-radius:4px;background:#dfd9c9;box-shadow:inset 0 2px #392e3926;margin:12px 0 5px;overflow:hidden}
-#train-progress div{height:100%;background:repeating-linear-gradient(90deg,#5ec092 0 13px,#87dfaa 13px 16px);transition:width .25s}
+#train-progress{height:14px;border:2px solid var(--ink);border-radius:4px;background:#e6decd;box-shadow:inset 0 2px #392e3926;margin:10px 0 6px;overflow:hidden}
+#train-progress div{height:100%;width:0;background:linear-gradient(#ffffff52 0 20%,transparent 20% 80%,#16493d33 80%),repeating-linear-gradient(90deg,#60c59d 0 14px,#89dcaf 14px 16px);box-shadow:inset -3px 0 #e7ffba}
+#train-progress.running div{transition:width 1s linear}
+#train-status{display:flex;align-items:baseline;justify-content:space-between;gap:2px 8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+#train-status b{color:var(--good)}
 .row{margin:10px 0;gap:8px}
 #btn-train{flex:1}
 #btn-train:enabled{background:var(--mint)}
@@ -139,7 +142,7 @@ main>div{gap:15px}
 #pet .pop{top:20%}
 #keyboard{padding:7px;font-size:17px}#keyboard i{width:35px}
 .center{margin:7px 0}.identity{margin-bottom:8px}
-#train-babble{max-height:5.5em;overflow:auto;overflow-wrap:anywhere}
+#train-babble:not(:empty){margin-top:12px;padding:6px 9px;height:4em;line-height:1.4;overflow:auto;overflow-wrap:anywhere;border-left:3px solid #6eb8a1;background:#edf5df;color:#4b5149}
 .lab .row{margin-bottom:2px}
 button.gate{width:100%;border:3px solid;border-radius:10px;min-height:80px;box-shadow:inset 0 4px #fff7,inset 0 -5px #392e3925,4px 4px #544353;background:#a9ddff;text-align:left;padding:12px 15px;gap:13px;font-size:19px;white-space:normal}
 .gate i{width:42px}.gate small{display:block;font-size:13px;font-weight:500}
@@ -230,10 +233,10 @@ dialog .pad{padding-bottom:19px}
         <div class="identity"><b id="model-name"></b><button id="btn-rename">改名</button><small id="live-stats"></small></div>
         <button id="keyboard" class="primary"><i data-icon="keyboard"></i>敲键盘 <small>+1 块</small></button>
         <div class="hint center">点仓鼠，或在页面空白处按字母、数字、空格</div>
-        <div id="train-progress"><div></div></div>
+        <div id="train-progress" role="progressbar" aria-label="本轮训练进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
         <div id="train-status" class="hint"></div>
-        <div id="train-babble" class="hint"></div>
         <div class="row"><button id="btn-train" class="primary">▶ 开始训练</button><button id="btn-publish">发布新版本</button></div>
+        <div id="train-babble" class="hint"></div>
       </div>
     </section>
     <section class="taste">
@@ -783,6 +786,36 @@ function buyCorpus(src, quality) {
 
 /* ================= 训练 ================= */
 let training = null; // {left, total, plan:[pageId...], perSec, elapsed}
+let finishNotice = null;
+
+function resetProgress() {
+  clearTimeout(finishNotice);
+  finishNotice = null;
+  const bar = ui("train-progress");
+  bar.classList.remove("running");
+  bar.firstElementChild.style.width = "0%";
+  bar.setAttribute("aria-valuenow", "0");
+  ui("train-babble").textContent = "";
+}
+
+function renderProgress() {
+  const bar = ui("train-progress"), status = ui("train-status");
+  if (finishNotice !== null) return;
+  if (!training) {
+    status.textContent = !S.cards ? "先买一张二手显卡，再挑一包语料。" : !S.inventory.length ? "给仓鼠买点书，就能开训了。" : !idleCards() ? "显卡都在接单中。" : `准备就绪 · 将使用全部 ${idleCards()} 张空闲显卡`;
+    return;
+  }
+  const { elapsed, total, left, perSec } = training;
+  // 用浏览器补齐两个游戏时钟刻度之间的画面，不提前结算。打工、接单的刷新不重启动画。
+  if (training.painted === elapsed) return;
+  training.painted = elapsed;
+  const percent = Math.floor(100 * elapsed / total);
+  bar.setAttribute("aria-valuenow", percent);
+  bar.classList.add("running");
+  const next = calm.matches ? percent : Math.min(99.9, 100 * (elapsed + 1) / total);
+  bar.firstElementChild.style.width = next + "%";
+  status.innerHTML = `<b>训练中 · ${percent}%</b><span>每 6 秒读 ${perSec} 页 · 剩 ${left} 秒</span>`;
+}
 
 function startTrain() {
   if (training) return;
@@ -803,6 +836,9 @@ function startTrain() {
       plan.push(S.inventory[i % S.inventory.length]); i++;
     }
   }
+  resetProgress();
+  // 连续开训时先应用零点样式，避免从上一轮的满格倒着走。
+  void ui("train-progress").offsetWidth;
   training = { left: batches * 6, total: batches * 6, plan, perSec: cards, elapsed: 0 };
   log(`开训：${cards} 张卡读 ${pages} 页（新页 ${unread.length}），预计 ${batches * 6} 秒。`);
   render();
@@ -815,6 +851,11 @@ function trainTick() {
   if (training.elapsed % 6 === 1) {
     const batch = training.plan.splice(0, training.perSec);
     for (const pid of batch) S.reads[pid] = (S.reads[pid] || 0) + 1;
+    const seed = training.left * 7919 + 1;
+    const r = compose(S.reads, "hello", seed);
+    applyAlignment(r.parts, S.align, seed);
+    ui("train-babble").textContent = "它嘟囔着：" + r.parts.map(p => p.text).join(" ");
+    ui("train-babble").scrollTop = 0;
   }
   const avg = avgRepeat(S.reads);
   if (uniqueReadPages(S.reads) >= 50 && !S.flags.firstSentence) {
@@ -835,6 +876,12 @@ function trainTick() {
       log("警告：平均阅读遍数 ≥ 8，复读已无法逆转。节奏游戏公司可能会喜欢。");
     }
     training = null;
+    const bar = ui("train-progress");
+    bar.classList.remove("running");
+    bar.firstElementChild.style.width = "100%";
+    bar.setAttribute("aria-valuenow", "100");
+    ui("train-status").innerHTML = "<b>✓ 本轮训练完成 · 100%</b>";
+    finishNotice = setTimeout(() => { resetProgress(); renderProgress(); }, 2200);
     log(`训练结束。累计读 ${totalReads(S.reads)} 页次，平均 ${avg.toFixed(1)} 遍。`);
   }
   save(); render();
@@ -1454,23 +1501,7 @@ function render() {
     b.textContent = aligning && aligning.course === c ? `■ ${COURSES[c].name}` : COURSES[c].name;
     b.disabled = aligning ? aligning.course !== c : (totalReads(S.reads) === 0 || S.money < ALIGN_COST || S.align[c] >= 100);
   }
-  const prog = document.querySelector("#train-progress > div");
-  const babble = document.getElementById("train-babble");
-  if (training) {
-    prog.style.width = ((training.total - training.left) / training.total * 100) + "%";
-    document.getElementById("train-status").textContent =
-      `训练中：剩 ${training.left} 秒，每 6 秒读 ${training.perSec} 页`;
-    /* 训练时实时呓语：看着它从乱码一路说到完整 */
-    if (totalReads(S.reads) > 0) {
-      const r = compose(S.reads, "hello", training.left * 7919 + 1);
-      applyAlignment(r.parts, S.align, training.left * 7919 + 1);
-      babble.textContent = "它嘟囔着：" + r.parts.map(p => p.text).join(" ");
-    }
-  } else {
-    prog.style.width = "0%";
-    babble.textContent = "";
-    document.getElementById("train-status").textContent = !S.cards ? "先买一张二手显卡，再挑一包语料。" : !S.inventory.length ? "给仓鼠买点书，就能开训了。" : !idleCards() ? "显卡都在接单中。" : `准备就绪 · 将使用全部 ${idleCards()} 张空闲显卡`;
-  }
+  renderProgress();
   const btnTrain = document.getElementById("btn-train");
   if (training) {
     btnTrain.textContent = "■ 停止训练";
@@ -1555,6 +1586,7 @@ function importSave(file) {
       if (typeof data.money !== "number" || !data.corpus) throw new Error("bad save");
       S = Object.assign(freshState(), data);
       training = null; lastAsk = null; previousSeed = null;
+      resetProgress();
       for (const sel of document.querySelectorAll(".cmp select")) sel.dataset.rebuild = "1";
       save(); render(); resetQuestion();
       toast("存档已导入");
@@ -1635,6 +1667,7 @@ function init() {
   document.getElementById("btn-train").addEventListener("click", () => {
     if (training) {
       training = null;
+      resetProgress();
       log("提前停训。读过的页不会白读。");
       save(); render();
     } else {

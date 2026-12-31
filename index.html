@@ -1409,7 +1409,7 @@ function showShelf(name) {
       const fresh = PACK_FRESH[button.dataset.q];
       const contents = document.createElement("span");
       contents.className = "contents";
-      contents.textContent = fresh === PACK_SIZE ? fresh + " 页全新" : fresh + " 新 + " + (PACK_SIZE - fresh) + " 重复";
+      contents.textContent = fresh === PACK_SIZE ? fresh + " 页全新" : "新页 " + fresh + " · 重复 " + (PACK_SIZE - fresh);
       button.append(document.createElement("span"), contents);
     }
     shop.appendChild(div);

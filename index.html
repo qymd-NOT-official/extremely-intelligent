@@ -84,6 +84,7 @@ select{min-width:0;flex:1;background:#fffef6}
 .src-tag{padding:2px 4px;font-size:12px;border-radius:3px;font-weight:bold}
 .src-tieba{background:#a8dcfd}.src-jinjiang{background:#ffc1d8}.src-zhihu{background:#bdc5ff}.src-github{background:#b9dfa2}.src-generic{background:#eee9dd}
 .chunk{cursor:help}.chunk:hover{background:#fff4c7}.repeat-run{color:var(--bad)}.babble{opacity:.72;font-style:italic}
+.chunk.blowout{display:block;margin-top:7px;padding:5px 8px;background:#ffe5cf;border-left:3px solid var(--bad);font-weight:bold;color:#893529;font-size:14px}
 summary{cursor:pointer;font-weight:bold;margin-top:9px}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:6px}
 .order{display:grid;grid-template-columns:36px 1fr;column-gap:10px;row-gap:5px;align-items:center}
@@ -1136,10 +1137,13 @@ function applyAlignment(parts, align, seed) {
   const a = Object.assign({}, ALIGN_DEFAULT, align);
   const rnd = mulberry32((seed ^ 0x5afe) >>> 0);
   const wash = (100 - a.personality) / 200;
+  let washed = false;
   if (wash > 0) {
     for (let i = 0; i < parts.length; i++) {
-      if (parts[i].pos !== "answer" && rnd() < wash)
-        parts[i] = { ...parts[i], source: "generic", text: pickArr(NEUTRAL[parts[i].pos] || NEUTRAL.buildup), aligned: true };
+      if (parts[i].pos !== "answer" && rnd() < wash) {
+        parts[i] = { ...parts[i], source: "generic", text: pickArr(NEUTRAL[parts[i].pos] || NEUTRAL.buildup, rnd), aligned: true };
+        washed = true;
+      }
     }
   }
   if (a.sycophancy >= 60 && rnd() < 0.7) {
@@ -1159,9 +1163,15 @@ function applyAlignment(parts, align, seed) {
     const tokens = Math.floor((1024 + a.reasoning * 400) * (0.7 + rnd() * 0.6));
     parts.push({ pos: "footer", source: "generic", text: `（思考了 ${Math.floor(sec / 60)} 分 ${sec % 60} 秒，消耗 ${tokens.toLocaleString()} tokens）`, aligned: true });
   }
+  // 纪念那次漏传 rnd。独立抽签，双版本对照和重绘不会反复掷骰。
+  if (washed && mulberry32((seed ^ 0xb00b) >>> 0)() < 0.05) {
+    parts.push({pos:"footer", source:"generic", blowout:true,
+      text:"💥 训炸炉了！「很抱歉，作为一只仓鼠，我无法协助我自己。」"});
+  }
 }
 function renderParts(parts) {
   return parts.map(p => {
+    if (p.blowout) return `<span class="chunk blowout" title="TypeError: rnd is not a function">${escapeHtml(p.text)}</span>`;
     const cls = "src-" + (SOURCES[p.source] ? p.source : "generic");
     const sname = SOURCES[p.source] ? SOURCES[p.source].name : "通用";
     const tip = `${POS_NAME[p.pos]} · ${sname}`;

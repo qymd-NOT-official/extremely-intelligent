@@ -315,3 +315,32 @@ button.gate{border:2px solid var(--ink);border-radius:7px;box-shadow:inset 0 3px
  .launch-grade{gap:4px}.launch-grade select{font-size:13px;padding:5px}
  #bench .pad{padding:10px}.bench-paper{padding:9px}
 }
+
+/* 创始人入职 */
+#guide,.speech{display:flex;align-items:center;gap:16px;background:#fff4cd;border:2px solid var(--ink);border-radius:8px;padding:10px 14px}
+#guide{margin-top:16px;box-shadow:3px 3px #544353;background:linear-gradient(100deg,#fff4cd,#fffbed)}
+.badge{flex:none;font-size:13px;text-align:center}
+#steps{display:flex;gap:3px;margin-top:5px}
+#steps>*{height:8px;width:12px;background:#fff;border:1px solid;border-radius:1px}
+#steps b{background:#62bd8c}
+.mission{flex:1;border-left:2px dotted #bfaa8a;padding-left:15px}
+#tip,.coach{font-size:13px;color:#6d5049}
+#skip{border:0;box-shadow:none;background:transparent;font-size:21px;min-width:24px;padding:0;color:#755656}
+#next,#guide-toggle{background:var(--honey)}
+#guide-toggle{width:100%;margin-top:14px}
+#handbook{width:min(520px,94vw);--bar:#99e0bc}
+.speech{font-size:14px;gap:12px}
+.speech i{width:43px}
+#handbook ol{padding-left:26px;margin:14px 0;font-size:14px}
+#handbook li{margin-bottom:9px}
+#handbook li::marker{color:#317760;font-weight:bold}
+#handbook li b{display:block;color:#256853}
+.coach{background:#fff2bd;padding:8px 14px;border-bottom:1px dashed #bd9762}
+@media(max-width:710px){
+ #guide{display:grid;grid-template-columns:1fr auto auto;gap:7px 12px;padding:8px 12px}
+ .badge{display:flex;gap:10px;align-items:center}#steps{margin:0}
+ .mission{grid-area:2/1/3/-1;border:0;padding:0}
+ #next{font-size:13px;padding:3px 10px}
+ .files span{display:none}
+}
+@media(max-width:370px){.files{gap:5px}.files i{width:18px}header{padding:7px;gap:4px}h1 i{width:27px}h1{gap:4px}}

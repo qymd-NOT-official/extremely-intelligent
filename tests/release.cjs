@@ -1,6 +1,6 @@
 // 在仓库根目录运行 node tests/release.cjs。隔离游戏状态，不读写浏览器存档。
 const assert=require('assert'),fs=require('fs'),s=fs.readFileSync('index.html','utf8');
-new Function("assert",fs.readFileSync('benchmark.js','utf8')+fs.readFileSync('release.js','utf8')+fs.readFileSync('desk.js','utf8')+s.slice(s.indexOf('const SOURCES ='),s.lastIndexOf('init();'))+`
+new Function("assert",fs.readFileSync("guide.js","utf8")+fs.readFileSync('benchmark.js','utf8')+fs.readFileSync('release.js','utf8')+fs.readFileSync('desk.js','utf8')+s.slice(s.indexOf('const SOURCES ='),s.lastIndexOf('init();'))+`
 const nodes={},document={getElementById(id){return nodes[id]??={dataset:{},classList:{toggle(){}},firstElementChild:{style:{}},showModal(){}}},querySelectorAll(){return []}},icon=()=>"",localStorage={setItem(){}},confirm=()=>true;
 render=()=>{};renderCompany=()=>{};toast=()=>{};alignTick=()=>{};
 S=freshState();restorePhone();restoreMedals();S.cards=2;S.money=100;S.reads={1:30};S.corpus={1:{source:'tieba',quality:'loose'}};
@@ -60,6 +60,18 @@ assert(!scored.announcement.includes('第三方盲测'));
 runBench(-1,'official');assert(candidate().bench.official);
 S.reads[1]++;assert(!candidate().bench.official);
 S.money=39;runBench(-1,'official');assert.equal(S.money,39);
+S=freshState();restorePhone();restoreMedals();training=null;
+assert.equal(nextLesson()[0],1);
+S.money=25;assert.equal(nextLesson()[0],2);
+buyCorpus("tieba","loose");assert.equal(nextLesson()[0],2);
+buyCard();assert.equal(S.money,0);assert.equal(nextLesson()[0],3);
+S.reads[1]=1;assert.equal(nextLesson()[0],4);
+ui("pitch-score").value="none";publish(campaign());
+assert.equal(nextLesson()[0],5);assert(nextLesson()[2].includes('多人游戏工作室'));
+assert(orderCheck(ORDERS.find(o=>o.id==='weird'),S.versions[0]));
+togglePublic(S.versions[0]);assert.equal(nextLesson()[3],'版本管理');
+togglePublic(S.versions[0]);startOrder("moba");assert.equal(nextLesson()[0],6);
+console.log("OK first job / books first / no spare cards");
 console.log('OK benchmarks / trial / announcement / gap');
 console.log('OK release / cards / offline / old saves / 6 pitches');
 `)(assert)

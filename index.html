@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>极其智能</title>
+<link rel="icon" href="hamster.svg">
+<meta name="description" content="敲键盘，买显卡，给仓鼠买书。一款完全不接入 AI 的 AI 公司模拟器。">
+<meta property="og:title" content="极其智能 · AI 公司模拟器">
+<meta property="og:description" content="你买了八张显卡。你只有一本书。第八张显卡也读完了这本书。">
+<meta property="og:image" content="https://qymd-not-official.github.io/extremely-intelligent/cover.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="game.css">
 </head>
 <body>
@@ -15,6 +21,7 @@
     <div><i data-icon="gpu"></i><span>显卡</span><b id="cards">0</b>张</div>
   </div>
   <div class="files">
+    <button id="manual" data-open="handbook" title="新手手册" aria-label="新手手册"><i data-icon="book"></i><span>手册</span></button>
     <button id="btn-export" title="导出存档" aria-label="导出存档"><i data-icon="disk"></i><span>导出</span></button>
     <button id="btn-import" title="导入存档" aria-label="导入存档"><i data-icon="folder"></i><span>导入</span></button>
     <input type="file" id="import-file" accept=".json" hidden>
@@ -28,6 +35,27 @@
     <button class="gate" data-open="bench"><i data-icon="flask"></i><span>评测中心<small>成绩单仅供参考</small></span></button>
     <button class="gate" data-open="awards"><i data-icon="cup"></i><span>成就柜<small id="award-count"></small></span></button>
 </nav>
+<aside id="guide" aria-label="新手指引" hidden>
+  <div class="badge"><b id="day"></b><div id="steps" aria-hidden="true"></div></div>
+  <div class="mission"><strong id="goal"></strong><div id="tip"></div></div>
+  <button id="next"></button>
+  <button id="skip" title="收起指引，随时从手册恢复" aria-label="收起新手指引">×</button>
+</aside>
+<dialog id="handbook" aria-labelledby="manual-title">
+  <h2 id="manual-title"><i data-icon="book"></i>创始人入职手册<button data-close aria-label="关闭手册">×</button></h2>
+  <div class="pad">
+    <div class="speech"><i data-icon="face"></i><div><b>早上好，未来的科技企业家！</b><br>您将通过劳动赚取报酬，购买能替您劳动的人工智能，再用它赚取更多报酬。多么美好的未来！</div></div>
+    <ol>
+      <li><b>筹集启动资金</b>点仓鼠或敲键盘，每下 1 块。首轮预算只要 25 块。</li>
+      <li><b>采购设备和教材</b>去商店买二手显卡和贴吧散装。显卡决定读得多快，书决定它张嘴得罪谁。</li>
+      <li><b>开始训练，去试吃台问它一句</b>想去怪核电台？读过 1～5 页新内容就停训。想去多人游戏工作室？贴吧散装读完就可以。重复页也花时间。</li>
+      <li><b>召开发布会</b>选「闭源」和「即将推出」，点「发布公告」。这样唯一的卡还能接单。评测可以等有钱再做。</li>
+      <li><b>签第一份合同</b>在订单大厅选发布过的版本，找条件全打勾的岗位。新训练不会改变旧版本，学成记得再发布。</li>
+    </ol>
+    <div class="hint">卡不够？停训、结束合同或在版本管理里下架公共服务。智能可以是人工的，账单却是真实的。</div>
+    <button id="guide-toggle"></button>
+  </div>
+</dialog>
 <main>
   <div class="left">
     <section class="profile">
@@ -116,6 +144,7 @@
 </main>
 <dialog id="launch" aria-labelledby="launch-title">
   <h2 id="launch-title"><i data-icon="graph"></i>召开发布会<button data-close aria-label="取消发布">×</button></h2>
+  <div class="coach" id="launch-coach" hidden></div>
   <div class="pad">
     <div class="choices">
       <label>发布路线<select id="publish-license"><option value="closed">闭源 · 接单 ×1.2</option><option value="open">开源 · 接单 ×0.7</option></select></label>
@@ -176,6 +205,7 @@
 </dialog>
 <dialog id="shop" class="shop" aria-labelledby="shop-name">
   <h2 id="shop-name"><i data-icon="store"></i>商店<small id="wallet"></small><button data-close aria-label="关闭商店">×</button></h2>
+  <div class="coach" id="shop-coach" hidden></div>
   <div class="pad">
         <div class="hardware"><i data-icon="gpu"></i><div><b>二手显卡</b><div class="hint">每张每 6 秒读 1 页</div></div>
         <button id="btn-buy-card" aria-label="买一张二手显卡">买显卡 <strong id="card-price">20</strong> 块</button></div>
@@ -191,6 +221,7 @@
 </dialog>
 <dialog id="board" class="board" aria-labelledby="board-name">
   <h2 id="board-name"><i data-icon="clip"></i>订单大厅<small id="job-gpus"></small><button data-close aria-label="关闭订单大厅">×</button></h2>
+  <div class="coach" id="board-coach" hidden></div>
   <div class="pad"><label for="hire">派出版本</label> <select id="hire"></select><div id="orders"></div></div>
 </dialog>
 <dialog id="letter" aria-labelledby="mail-title">
@@ -206,6 +237,7 @@
 </dialog>
 <footer>你买了八张显卡。你只有一本书。</footer>
 <div id="toast" role="status"></div>
+<script src="guide.js"></script>
 <script src="benchmark.js"></script>
 <script src="release.js"></script>
 <script src="desk.js"></script>
@@ -1470,7 +1502,7 @@ function clickKeyboard(key) {
   }
   S.money += 1;
   S.totalClicks += 1;
-  if (S.totalClicks === 25) toast("攒够开训的钱了，去商店配点装备吧");
+  if (!S.guide && S.totalClicks === 25 && !S.cards && !S.inventory.length) toast("攒够开训的钱了，去商店配点装备吧");
   save(); render();
 }
 
@@ -2371,6 +2403,7 @@ function setupDesk() {
 }
 
 function render() {
+  renderGuide();
   const status = document.getElementById("activity");
   status.textContent = training ? "训练中" : aligning ? "对齐中" : S.jobs.length ? "接单中" : publicOnline() ? "服务中" : "待机中";
   status.classList.toggle("busy", Boolean(training));
@@ -2642,6 +2675,7 @@ function init() {
   input.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) askModel(false); };
 
   setupDesk();
+  initGuide();
   document.getElementById("btn-buy-card").addEventListener("click", buyCard);
   document.getElementById("btn-train").addEventListener("click", () => {
     if (training) {
@@ -2674,6 +2708,7 @@ function init() {
 
   /* 起名：不拦启动，默认「仓鼠」，想改名自己点 */
   if (!S.named) {
+    if (!S.totalClicks && !S.cards && !S.versions.length && S.guide == null) S.guide=true;
     S.named = true;
     log(`你好，${S.modelName}。敲一下键盘，赚 1 块钱。`);
     save();

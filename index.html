@@ -258,6 +258,7 @@ button.gate[data-open=plugins]{background:#c9e8b8}
       <div class="pad">
         <label for="versions" class="hint">试吃 / 接单版本</label>
         <select id="versions"></select>
+        <button id="btn-opensource" hidden>开源送别此版本</button>
         <div class="facts">
           <span>参数规模<b id="model-params"></b></span><span>语言能力<b id="stage"></b></span>
           <span>读过新页<b id="learned"></b></span><span>平均阅读<b id="model-avg"></b></span>
@@ -284,7 +285,7 @@ button.gate[data-open=plugins]{background:#c9e8b8}
         <div class="hint center">点仓鼠，或在页面空白处按字母、数字、空格</div>
         <div id="train-progress" role="progressbar" aria-label="本轮训练进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
         <div id="train-status" class="hint"></div>
-        <div class="row"><button id="btn-train" class="primary">▶ 开始训练</button><button id="btn-publish">发布新版本</button></div>
+        <div class="row"><button id="btn-train" class="primary">▶ 开始训练</button><button id="btn-publish">发布新版本</button><select id="publish-license" title="发布路线"><option value="closed">闭源 · 接单×1.2</option><option value="open">开源 · 生态×2</option></select></div>
         <div id="train-babble" class="hint"></div>
       </div>
     </section>
@@ -764,7 +765,8 @@ const MEDALS = [
   ["fakingSeen","weird","它知道你在测它","评估时滴水不漏，上岗后露馅赔钱。","有些事，只有甲方知道。"],
   ["boom","flask","训炸炉了","在训练或试吃时目睹仓鼠拒绝协助自己。","个性磨掉了，偶尔会冒烟。"],
   ["statement","terminal","仅影响极少数用户","首次炸炉后再发布 4 个版本，终于承认问题。","先炸一次，再坚持发版。"],
-  ["ecoDaughter","heart","女儿","插件生态分成超过接单收入。","嘴上说女儿，手上数分成。"]
+  ["ecoDaughter","heart","女儿","插件生态分成超过接单收入。","嘴上说女儿，手上数分成。"],
+  ["setFree","heart","放归自然","把旧版本开源送别。","它自由了。你也是。"]
 ];
 /* 本地动态只在发版或事故发生时写入，打开手机不重抽。 */
 const authors = {
@@ -936,7 +938,9 @@ function maybeSpawnPlugin() {
   if (heat < 20) return;
   const cap = Math.min(12, 1 + Math.floor(heat / 60));
   if (S.plugins.length >= cap) return;
-  if (Math.random() > 0.02) return; // 每秒 2%，平均约 50 秒长一个
+  /* 有开源版本的公司，社区替你长生态 */
+  const openBoost = S.versions.some(v => v.license === "open") ? 2 : 1;
+  if (Math.random() > 0.02 * openBoost) return; // 每秒 2%，平均约 50 秒长一个
   const weirdCap = heat >= 300 ? Math.floor(heat / 300) : 0;
   const weirdOk = weirdPlugins().length < weirdCap;
   const pool = weirdOk && Math.random() < 0.4 ? PLUGIN_WEIRD : PLUGIN_NORMAL;
@@ -1347,7 +1351,12 @@ function publish() {
   S.versions.push(v);
   v.align = { ...S.align };
   v.name += " · " + tierOf(v).name;
+  /* 发布路线：闭源独家收费，开源换社区生态。老存档无牌照按 1.0 算 */
+  v.license = document.getElementById("publish-license").value;
+  if (v.license === "open") v.name += " · 开源";
   postNews(releasePosts(v,S.versions.at(-2)));
+  if (v.license === "open") incident(v,"#"+v.name+"开源# 赛博菩萨！权重已经传疯了，现在人人都有仓鼠了。","开源发布 · 社区沸腾");
+  else incident(v,"#"+v.name+"发布# 又闭源。它家模型是教会的，只传弟子不传外人。","闭源发布 · 接单×1.2");
   if (!hadStatement && S.flags.statement) incident(v,"#官方回应仓鼠冒烟# 等了四个版本，终于知道我属于极少数用户了。","更新公告 · 轻微冒烟");
   if (S.selVersion === -1) S.selVersion = v.no;
   log(`发布了 ${v.name}（读 ${v.total} 页次，平均 ${v.avgRepeat.toFixed(1)} 遍）。`);
@@ -1778,8 +1787,23 @@ function incomePerSec() {
   return S.jobs.reduce((sum, j) => {
     const o = ORDERS.find(o => o.id === j.orderId) || { pay: 0 };
     const v = S.versions.find(x => x.no === j.verNo);
-    return sum + o.pay * (v ? tierOf(v).mult : 1);
+    return sum + o.pay * (v ? tierOf(v).mult * licenseMult(v) : 1);
   }, 0);
+}
+/* 发布路线定价：闭源独家 ×1.2，开源被白嫖 ×0.7，老存档无牌照 ×1.0 */
+function licenseMult(v) {
+  return v.license === "open" ? 0.7 : v.license === "closed" ? 1.2 : 1.0;
+}
+/* 开源送别：把闭源旧版本的权重交还给社区。它自由了，你也是。 */
+function opensourceVersion() {
+  const v = S.versions.find(x => x.no === S.selVersion);
+  if (!v || v.license === "open") return;
+  v.license = "open";
+  if (!v.name.endsWith("开源")) v.name += " · 开源";
+  log(`${v.name} 已开源送别。权重交给了社区，从今往后它属于所有人。`);
+  incident(v, "#"+v.name+"开源# 它永远活在我的硬盘里。谢谢老板，后会有期。", "开源送别 · 好结局");
+  if (v.no < S.versionNo) S.flags.setFree = true;
+  save(); render();
 }
 
 /* ================= 日志 / toast ================= */
@@ -1858,6 +1882,7 @@ function languageStage(n) {
 }
 function renderProfile() {
   const v = S.versions.find(x => x.no === S.selVersion) || S;
+  ui("btn-opensource").hidden = !(v !== S && v.license !== "open");
   const learned = uniqueReadPages(v.reads);
   const tier = tierOf(v);
   const tastes = v === S ? tasteOf(v.reads) : v.taste;
@@ -1937,6 +1962,7 @@ function setupDesk() {
     dlg.scrollTop = 0;
   };
   ui("btn-denounce").onclick = denouncePlugins;
+  ui("btn-opensource").onclick = opensourceVersion;
   for (const b of document.querySelectorAll("[data-close]")) b.onclick = () => b.closest("dialog").close();
   for (const dlg of document.querySelectorAll("dialog")) dlg.onclick = e => {
     if (e.target !== dlg) return;

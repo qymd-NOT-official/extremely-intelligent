@@ -193,6 +193,7 @@ button.gate[data-open=plugins]{background:#c9e8b8}
 #older{margin:2px auto 14px;display:block;font-size:13px}
 #fresh-posts{position:sticky;top:110px;display:block;margin:5px auto;background:#ffe198}
 #older[hidden],#fresh-posts[hidden]{display:none}
+[hidden]{display:none!important}
 .quiet{text-align:center;padding:36px 10px;color:var(--dim);line-height:2}
 .quiet i{display:block;width:48px;margin:auto}
 
@@ -2136,7 +2137,7 @@ function tick() {
   }
   maybeSpawnPlugin();
   pluginIncidentCheck();
-  if (pluginIncome() > 0 && pluginIncome() > incomePerSec()) S.flags.ecoDaughter = true;
+  if (pluginIncome() > 0 && incomePerSec() > 0 && pluginIncome() > incomePerSec()) S.flags.ecoDaughter = true;
   const net = incomePerSec() + pluginIncome() - powerCost();
   if (net !== 0) {
     S.money += net;

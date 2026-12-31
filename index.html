@@ -173,6 +173,8 @@ dialog .pad{padding-bottom:19px}
 #board{width:min(538px,94vw)}
 .gate[data-open=awards]{background:#ffe198}
 button.gate[data-open=phone]{background:#d7c4fb}
+button.gate[data-open=plugins]{background:#c9e8b8}
+#plugin-list{display:grid;gap:6px;margin-bottom:10px}
 #buzz.new{color:#85253d;font-weight:bold}
 #phone{width:min(426px,94vw);border:6px solid var(--ink);border-radius:23px;background:#f5f1fc;--bar:#d7c4fb;scrollbar-width:thin;scroll-padding-top:115px}
 .phone-head{position:sticky;top:0;z-index:2;background:var(--bar);border-bottom:2px solid}
@@ -304,6 +306,7 @@ button.gate[data-open=phone]{background:#d7c4fb}
     <button class="gate" data-open="shop"><i data-icon="store"></i><span>商店<small id="stock"></small></span></button>
     <button class="gate" data-open="board"><i data-icon="clip"></i><span>订单大厅<small id="jobs"></small></span></button>
     <button class="gate" data-open="phone"><i data-icon="phone"></i><span>刷手机<small id="buzz"></small></span></button>
+    <button class="gate" data-open="plugins"><i data-icon="bolt"></i><span>插件市场<small id="plugin-count"></small></span></button>
     <button class="gate" data-open="awards"><i data-icon="cup"></i><span>成就柜<small id="award-count"></small></span></button>
     <section class="ledger"><h2><i data-icon="gpu"></i>机房账本<small>每秒</small></h2>
       <div class="pad">
@@ -311,6 +314,7 @@ button.gate[data-open=phone]{background:#d7c4fb}
         <div class="line"><span>合同收入</span><b id="gross"></b></div>
         <div class="line"><span>接单电费</span><b id="power"></b></div>
         <div class="line"><span>标注员人件费</span><b id="wages"></b></div>
+        <div class="line"><span>生态分成</span><b id="eco"></b></div>
         <div id="contracts"></div>
       </div>
     </section>
@@ -326,9 +330,16 @@ button.gate[data-open=phone]{background:#d7c4fb}
   <div id="timeline"></div>
   <button id="older">翻看更早的动态 ↓</button>
 </dialog>
-<dialog id="awards" aria-labelledby="awards-name">
-  <h2 id="awards-name"><i data-icon="cup"></i>成就柜<small id="award-summary"></small><button data-close aria-label="关闭成就柜">×</button></h2>
+<dialog id="plugins" aria-labelledby="plugins-name">
+  <h2 id="plugins-name"><i data-icon="bolt"></i>插件市场<small>第三方生态</small><button data-close aria-label="关闭插件市场">×</button></h2>
   <div class="pad">
+    <div id="plugin-list"></div>
+    <div class="hint" id="plugin-hint"></div>
+    <button id="btn-denounce" hidden>发声明切割问题插件</button>
+  </div>
+</dialog>
+<dialog id="awards" aria-labelledby="awards-name">
+  <h2 id="awards-name"><i data-icon="cup"></i>成就柜<small id="award-summary"></small><button data-close aria-label="关闭成就柜">×</button></h2>  <div class="pad">
     <div class="track" id="award-track"><span></span></div>
     <div id="medals"></div>
   </div>
@@ -733,6 +744,8 @@ function freshState() {
     modelName: "仓鼠",
     align: { obey: 0, safety: 0, sycophancy: 0, personality: 100, reasoning: 0 }, // RLHF 五维
     feed: null, unreadPosts: 0,
+    plugins: [],              // 第三方插件生态 {id, name, income, weird}
+    nextPluginId: 1,
     flags: {},                // 成就类
     log: [],
   };
@@ -749,7 +762,8 @@ const MEDALS = [
   ["friendzone","heart","我们还是做助手吧","晋江口味达标，却因安全过高被乙女工作室拒绝。"],
   ["fakingSeen","weird","它知道你在测它","评估时滴水不漏，上岗后露馅赔钱。","有些事，只有甲方知道。"],
   ["boom","flask","训炸炉了","在训练或试吃时目睹仓鼠拒绝协助自己。","个性磨掉了，偶尔会冒烟。"],
-  ["statement","terminal","仅影响极少数用户","首次炸炉后再发布 4 个版本，终于承认问题。","先炸一次，再坚持发版。"]
+  ["statement","terminal","仅影响极少数用户","首次炸炉后再发布 4 个版本，终于承认问题。","先炸一次，再坚持发版。"],
+  ["ecoDaughter","heart","女儿","插件生态分成超过接单收入。","嘴上说女儿，手上数分成。"]
 ];
 /* 本地动态只在发版或事故发生时写入，打开手机不重抽。 */
 const authors = {
@@ -898,6 +912,80 @@ function openPhone() {
   for (const no of [...new Set(S.feed.map(p=>p.no))].sort((a,b)=>b-a))
     channel.add(new Option(S.versions.find(v=>v.no===no)?.name || "v"+no,String(no)));
   readPhone();
+}
+
+/* ================= 插件生态 ================= */
+/* 模型火了之后，第三方插件市场自发长出来：早期都是正经生态，
+   热度够了，怪东西就来了。收不收这份分成、表不表态，随你。 */
+const PLUGIN_NORMAL = [
+  ["桌宠皮肤包", 0.1], ["输入法联动", 0.1], ["记账助手", 0.2],
+  ["桌面日历挂件", 0.1], ["自动回复浏览器扩展", 0.2], ["仓鼠闹钟", 0.1],
+];
+const PLUGIN_WEIRD = [
+  ["夜间陪伴增强包", 0.6], ["「女儿」养成扩展", 0.8],
+  ["梦境定制服务", 0.7], ["深夜树洞 Pro", 0.6],
+];
+function pluginHeat() {
+  return S.versions.reduce((n, v) => n + v.total, 0) + totalReads(S.reads);
+}
+function pluginIncome() { return S.plugins.reduce((n, p) => n + p.income, 0); }
+function weirdPlugins() { return S.plugins.filter(p => p.weird); }
+function maybeSpawnPlugin() {
+  const heat = pluginHeat();
+  if (heat < 20) return;
+  const cap = Math.min(12, 1 + Math.floor(heat / 60));
+  if (S.plugins.length >= cap) return;
+  if (Math.random() > 0.02) return; // 每秒 2%，平均约 50 秒长一个
+  const weirdCap = heat >= 300 ? Math.floor(heat / 300) : 0;
+  const weirdOk = weirdPlugins().length < weirdCap;
+  const pool = weirdOk && Math.random() < 0.4 ? PLUGIN_WEIRD : PLUGIN_NORMAL;
+  const weird = pool === PLUGIN_WEIRD;
+  const free = pool.filter(([name]) => !S.plugins.some(p => p.name === name));
+  if (!free.length) return;
+  const [name, income] = pickArr(free, Math.random);
+  S.plugins.push({ id: S.nextPluginId++, name, income, weird });
+  log(`第三方插件「${name}」上架了你的生态，每秒分成 ${income} 块。${weird ? "……这插件真的没问题吗？" : ""}`);
+  save(); render();
+}
+/* 官方表态：切割怪插件，分成不要了，立场留下。切割完它们还会长回来。 */
+function denouncePlugins() {
+  const weird = weirdPlugins();
+  if (!weird.length) return;
+  const lost = weird.reduce((n, p) => n + p.income, 0);
+  S.plugins = S.plugins.filter(p => !p.weird);
+  S.flags.pluginStatements = (S.flags.pluginStatements || 0) + 1;
+  log(`官方声明：已第一时间下架 ${weird.length} 款违规插件，倡导健康生态。（生态分成 −${lost.toFixed(1)} 块/秒）`);
+  incident({ no: S.versionNo }, "官方回应：已第一时间下架相关插件。这是今年第 " + S.flags.pluginStatements + " 次「第一时间」。", "官方表态 · 切割 " + weird.length + " 款插件");
+  save(); render();
+}
+/* 装瞎的代价：每款在售怪插件每秒 0.1% 概率翻车，平台把账算到你头上 */
+function pluginIncidentCheck() {
+  for (const p of weirdPlugins()) {
+    if (Math.random() >= 0.001) continue;
+    const fine = Math.max(10, Math.round(p.income * 30));
+    S.money = Math.max(0, S.money - fine);
+    log(`插件「${p.name}」翻车了，平台把账算到了你头上：赔 ${fine} 块。网友问你的审核是不是只看分成。`);
+    incident({ no: S.versionNo }, "某仓鼠生态插件深夜冲上热搜。官方回应：正在核实。", "插件翻车 · 「" + p.name + "」 · 罚款 " + fine + " 块");
+    save(); render();
+  }
+}
+function renderPlugins() {
+  const list = ui("plugin-list");
+  list.replaceChildren();
+  if (!S.plugins.length) {
+    list.innerHTML = '<div class="quiet"><b>还没有第三方插件</b><br>模型火了之后，生态会自己长出来。</div>';
+  }
+  for (const p of S.plugins) {
+    const row = document.createElement("div");
+    row.className = "line";
+    row.innerHTML = `<span>${p.weird ? "⚠ " : ""}${escapeHtml(p.name)}</span><b>+${p.income} 块/秒</b>`;
+    list.append(row);
+  }
+  const weird = weirdPlugins();
+  ui("btn-denounce").hidden = !weird.length;
+  ui("plugin-hint").textContent = weird.length
+    ? `有 ${weird.length} 款插件看起来不太对劲。发声明切割会失去它们的分成，但装瞎的每一秒都在攒翻车概率。`
+    : "第三方按热度自发上架，你只收分成。热度越高，生态越……丰富多彩。";
 }
 
 function restoreMedals() {
@@ -1811,6 +1899,8 @@ function renderBusiness() {
   ui("gross").textContent = "+"+incomePerSec()+" 块";
   ui("power").textContent = "−"+powerCost().toFixed(1)+" 块";
   ui("wages").textContent = "−"+(aligning ? ALIGN_COST : 0)+" 块";
+  ui("eco").textContent = "+"+pluginIncome().toFixed(1)+" 块";
+  ui("plugin-count").textContent = S.plugins.length ? S.plugins.length+" 款 · +"+pluginIncome().toFixed(1)+"/秒" : "尚无生态";
   ui("contracts").replaceChildren();
   for (const j of S.jobs) {
     const line = document.createElement("div");
@@ -1841,9 +1931,11 @@ function setupDesk() {
     const dlg = ui(b.dataset.open);
     if (dlg.id === "awards") ui("award-count").classList.remove("new");
     if (dlg.id === "phone") openPhone();
+    if (dlg.id === "plugins") renderPlugins();
     dlg.showModal();
     dlg.scrollTop = 0;
   };
+  ui("btn-denounce").onclick = denouncePlugins;
   for (const b of document.querySelectorAll("[data-close]")) b.onclick = () => b.closest("dialog").close();
   for (const dlg of document.querySelectorAll("dialog")) dlg.onclick = e => {
     if (e.target !== dlg) return;
@@ -1875,7 +1967,7 @@ function render() {
   document.getElementById("jobs").textContent = S.jobs.length + " / " + ORDERS.length + " 进行中";
   drawRoom(sceneTick);
   document.getElementById("money").textContent = Math.floor(S.money);
-  document.getElementById("income").textContent = Math.round((incomePerSec() - powerCost() - (aligning ? ALIGN_COST : 0)) * 10) / 10;
+  document.getElementById("income").textContent = Math.round((incomePerSec() + pluginIncome() - powerCost() - (aligning ? ALIGN_COST : 0)) * 10) / 10;
   document.getElementById("cards").textContent = S.cards;
   document.getElementById("card-price").textContent = cardPrice();
   document.getElementById("btn-buy-card").disabled = S.money < cardPrice();
@@ -2042,7 +2134,10 @@ function tick() {
     }
     save(); render();
   }
-  const net = incomePerSec() - powerCost();
+  maybeSpawnPlugin();
+  pluginIncidentCheck();
+  if (pluginIncome() > 0 && pluginIncome() > incomePerSec()) S.flags.ecoDaughter = true;
+  const net = incomePerSec() + pluginIncome() - powerCost();
   if (net !== 0) {
     S.money += net;
     if (S.money < 0) {

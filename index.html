@@ -34,6 +34,7 @@
       <div class="pad">
         <label for="versions" class="hint">试吃 / 接单版本</label>
         <select id="versions"></select>
+        <button class="fleet-entry" data-open="fleet">版本管理 <small id="fleet-count"></small></button>
         <button id="btn-opensource" hidden>开源送别此版本</button>
         <div class="facts">
           <span>参数规模<b id="model-params"></b></span><span>语言能力<b id="stage"></b></span>
@@ -65,7 +66,7 @@
         <div class="hint center">点仓鼠，或在页面空白处按字母、数字、空格</div>
         <div id="train-progress" role="progressbar" aria-label="本轮训练进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
         <div id="train-status" class="hint"></div>
-        <div class="row"><button id="btn-train" class="primary">▶ 开始训练</button><button id="btn-publish">发布新版本</button><select id="publish-license" title="发布路线"><option value="closed">闭源 · 接单×1.2</option><option value="open">开源 · 生态×2</option></select></div>
+        <div class="row"><button id="btn-train" class="primary">▶ 开始训练</button><button id="btn-publish">召开发布会</button></div>
         <div id="train-babble" class="hint"></div>
       </div>
     </section>
@@ -102,16 +103,37 @@
       <div class="pad">
         <div class="line"><span>可用显卡</span><b id="card-list"></b></div>
         <div class="line"><span>合同收入</span><b id="gross"></b></div>
-        <div class="line"><span>接单电费</span><b id="power"></b></div>
+        <div class="line"><span>服务电费</span><b id="power"></b></div>
         <div class="line"><span>标注员人件费</span><b id="wages"></b></div>
         <div class="line"><span>生态分成</span><b id="eco"></b></div>
         <div class="line"><span>安心订阅</span><b id="subscription"></b></div>
-        <div id="contracts"></div>
+        <div class="hint" id="public-usage"></div><div id="contracts"></div>
       </div>
     </section>
     <section class="journal"><h2><i data-icon="terminal"></i>训练记录</h2><div class="log" id="log"></div></section>
   </div>
 </main>
+<dialog id="launch" aria-labelledby="launch-title">
+  <h2 id="launch-title"><i data-icon="graph"></i>召开发布会<button data-close aria-label="取消发布">×</button></h2>
+  <div class="pad">
+    <div class="choices">
+      <label>发布路线<select id="publish-license"><option value="closed">闭源 · 接单 ×1.2</option><option value="open">开源 · 接单 ×0.7</option></select></label>
+      <label id="service-row">公共服务<select id="service"><option value="later">即将推出</option><option value="now">立即部署</option></select></label>
+      <label>宣发口吻<select id="pitch"></select></label>
+    </div>
+    <div class="press"><b>官方公告预览</b><div id="announcement"></div></div>
+    <div id="impact"></div>
+    <div class="hint" id="launch-cost"></div>
+    <button id="announce" class="primary">发布公告</button>
+  </div>
+</dialog>
+<dialog id="fleet" aria-labelledby="fleet-title">
+  <h2 id="fleet-title"><i data-icon="gpu"></i>版本管理<small id="fleet-free"></small><button data-close aria-label="关闭版本管理">×</button></h2>
+  <div class="pad">
+    <div class="hint">公共部署供订阅用户和社区使用。下架只停止公共服务，企业合同独立占卡。开源后由社区自托管。</div>
+    <div id="fleet-list"></div>
+  </div>
+</dialog>
 <dialog id="phone" aria-labelledby="phone-name">
   <div class="phone-head">
     <h2 id="phone-name"><i data-icon="phone"></i>刷手机<small>鼠圈动态</small><button data-close aria-label="关闭手机">×</button></h2>
@@ -172,6 +194,7 @@
 </dialog>
 <footer>你买了八张显卡。你只有一本书。</footer>
 <div id="toast" role="status"></div>
+<script src="release.js"></script>
 <script src="desk.js"></script>
 <script>
 "use strict";
@@ -282,7 +305,7 @@ const scenery=ctx.getImageData(0,0,200,84);
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
 function drawRoom(t){
  ctx.putImageData(scenery,0,0);
- const work=training||S.jobs.length, up=calm.matches?0:Math.floor(t/(work?2:7))%2;
+ const work=training||S.jobs.length||publicOnline(), up=calm.matches?0:Math.floor(t/(work?2:7))%2;
  // 工作椅
  box(54,38,30,30,'#417a77');box(56,36,26,30,'#65b9a1');rect(58,38,22,2,'#ade0ac');
  ctx.save();ctx.translate(0,-up);
@@ -566,6 +589,7 @@ function freshState() {
 
 // key、图标、标题、达成条件。最后一项为隐藏成就的线索。
 const MEDALS = [
+  ["notYet","terminal","Not available yet","连续三次发布闭源模型，均选择即将推出。","下次一定。"],
   ["keys","keyboard","人类反馈","亲手敲 25 次键盘。"],
   ["launched","disk","先发了再说","发布第一个版本。"],
   ["firstOrder","clip","键盘终于可以歇了","签下第一份合同。"],
@@ -670,10 +694,11 @@ function releasePosts(v, prev) {
   return posts;
 }
 function restorePhone() {
+  normalizeServices();
   if (!Array.isArray(S.feed)) {
     S.feed = [];
     for (let i=Math.max(0,S.versions.length-40);i<S.versions.length;i++)
-      S.feed.unshift(...releasePosts(S.versions[i],S.versions[i-1]));
+      if (S.versions[i].tested) S.feed.unshift(...releasePosts(S.versions[i],S.versions[i-1]));
     S.unreadPosts = 0;
   }
   // 老档只补仍在架的插件，不能从余额推断往期事故。
@@ -717,6 +742,11 @@ function morePosts() {
     card.className = p.hot ? "post hot" : "post";
     card.innerHTML = `<div class="byline"><i>${icon(art)}</i><b>${p.author===2?two:one}</b><span class="src-tag src-${p.site}">${SOURCES[p.site].name}</span><small></small></div><p></p><footer></footer>`;
     card.querySelector("small").textContent = (p.hot?"热搜 · ":"")+(p.eco?"社区生态":p.no?"v"+p.no:"公司动态");
+    if (p.official) {
+      card.classList.add("official");
+      card.querySelector("b").textContent = "仓鼠官方";
+      card.querySelector(".src-tag").textContent = "公告";
+    }
     card.querySelector("p").textContent = p.text;
     card.querySelector("footer").textContent = p.why;
     list.append(card);
@@ -877,9 +907,9 @@ function reportRemoval(removed,lost) {
 }
 
 function pluginHeat() {
-  return S.versions.reduce((n, v) => n + v.total, 0) + totalReads(S.reads);
+  return S.versions.reduce((n,v)=>v.live || v.license==="open" ? Math.max(n,v.total+(v.hype||0)) : n,0);
 }
-function pluginIncome() { return S.plugins.reduce((n, p) => n + p.income, 0); }
+function pluginIncome() { return !hasCommunity() ? 0 : S.plugins.reduce((n, p) => n + p.income, 0); }
 function weirdPlugins() { return S.plugins.filter(p => p.weird); }
 function maybeSpawnPlugin() {
   const heat = pluginHeat();
@@ -908,7 +938,7 @@ function maybeSpawnPlugin() {
 function denouncePlugins() {
   const weird = weirdPlugins();
   if (!weird.length) return;
-  const lost = weird.reduce((n, p) => n + p.income, 0);
+  const lost = !hasCommunity() ? 0 : weird.reduce((n, p) => n + p.income, 0);
   S.plugins = S.plugins.filter(p => !p.weird);
   S.flags.pluginStatements = (S.flags.pluginStatements || 0) + 1;
   log(`官方声明：已第一时间下架 ${weird.length} 款违规插件，倡导健康生态。（生态分成 −${lost.toFixed(1)} 块/秒）`);
@@ -918,6 +948,7 @@ function denouncePlugins() {
 }
 /* 装瞎的代价：每款在售怪插件每秒 0.1% 概率翻车，平台把账算到你头上 */
 function pluginIncidentCheck() {
+  if (!hasCommunity()) return;
   for (const p of weirdPlugins()) {
     // 连续留在货架上 90 个结算周期才算默认，刚上架不替玩家表态。
     p.shelfTicks = (p.shelfTicks || 0) + 1;
@@ -935,7 +966,9 @@ function pluginIncidentCheck() {
 function renderPlugins() {
   const list = ui("plugin-list");
   list.replaceChildren();
-  if (!S.plugins.length) {
+  if (!hasCommunity()) {
+    list.innerHTML = '<div class="quiet">生态暂停 · 请先部署或开源一个版本。已有插件保留，暂停分成和事故。</div>';
+  } else if (!S.plugins.length) {
     list.innerHTML = '<div class="quiet"><b>还没有第三方插件</b><br>模型火了之后，生态会自己长出来。</div>';
   }
   for (const p of S.plugins) {
@@ -944,9 +977,10 @@ function renderPlugins() {
     row.innerHTML = `<span>${p.weird ? "⚠ " : ""}${escapeHtml(p.name)}</span><b>+${p.income} 块/秒</b>`;
     list.append(row);
   }
+  if (!hasCommunity()) for (const amount of list.querySelectorAll(".line b")) amount.textContent="暂停";
   const weird = weirdPlugins();
   ui("btn-denounce").hidden = !weird.length;
-  ui("plugin-hint").textContent = weird.length
+  ui("plugin-hint").textContent = !hasCommunity() ? "" : weird.length
     ? `有 ${weird.length} 款插件看起来不太对劲。发声明切割会失去它们的分成，但装瞎的每一秒都在攒翻车概率。`
     : "第三方按热度自发上架，你只收分成。热度越高，生态越……丰富多彩。";
 }
@@ -983,7 +1017,7 @@ function faithMult() {
 }
 function outrageMult() { return S.ops.outrage >= 3 ? 0.85 : 1; }
 function boostMult() { return S.ops.boostUntil > Date.now() ? 1.5 : 1; }
-function indulgenceIncome() { return S.ops.indulgence ? 0.5 : 0; }
+function indulgenceIncome() { return S.ops.indulgence && publicOnline() ? 0.5 : 0; }
 
 /* 流量线：买热搜，立竿见影；买太勤，网友认识你。 */
 function buyTraffic() {
@@ -1080,7 +1114,7 @@ function judgeHeresy() {
 
 /* 宗教线终局：赎罪券。信仰变现，内容和免费版完全一致。 */
 function sellIndulgence() {
-  if (S.ops.faith < 50 || S.ops.indulgence) return;
+  if (!publicOnline() || S.ops.faith < 50 || S.ops.indulgence) return;
   S.ops.indulgence = true;
   S.flags.indulgence = true;
   log("「安心订阅」开售：每月自动续费，内容与免费版完全一致，但安心。（订阅 +0.5 块/秒）");
@@ -1090,7 +1124,7 @@ function sellIndulgence() {
   save(); render();
 }
 function indulgenceTick() {
-  if (!S.ops.indulgence || Math.random() >= 0.0005) return;
+  if (!indulgenceIncome() || Math.random() >= 0.0005) return;
   const fine = Math.min(S.money, 20);
   S.money -= fine;
   S.ops.outrage = Math.min(10, S.ops.outrage + 1);
@@ -1143,7 +1177,7 @@ function renderOps() {
   const boostLeft = Math.max(0, Math.ceil((o.boostUntil - Date.now()) / 1000));
   if (boostLeft) status.push(`热搜中 · 剩 ${boostLeft} 秒（×1.5）`);
   if (o.prophecy) status.push(`末日倒计时 ${Math.max(0, Math.ceil((o.prophecy.due - Date.now()) / 1000))} 秒 · 已改期 ${o.prophecy.round} 次`);
-  if (o.indulgence) status.push("安心订阅 +0.5 块/秒");
+  if (o.indulgence) status.push(publicOnline() ? "安心订阅 +0.5 块/秒" : "安心订阅暂停");
   ui("ops-status").textContent = ready ? status.join(" · ") : "先发布一个版本，再来谈运营。";
   const list = ui("ops-list");
   /* 卡片只建一次，之后原地更新——每秒重渲染不能把手底下的按钮换掉 */
@@ -1174,7 +1208,8 @@ function renderOps() {
       btn.textContent = `发表关切 · 冷却 ${Math.ceil((HERESY_COOLDOWN - (Date.now() - o.heresyAt)) / 1000)} 秒`;
     }
     if (a.id === "indulgence") {
-      if (o.indulgence) { btn.disabled = true; btn.textContent = "安心订阅 · 在售中"; }
+      if (!publicOnline()) { btn.disabled=true; btn.textContent="需先部署公共服务"; }
+      else if (o.indulgence) { btn.disabled = true; btn.textContent = "安心订阅 · 在售中"; }
       else if (o.faith < 50) { btn.disabled = true; btn.textContent = `开售安心订阅 · 需要信仰 50（当前 ${o.faith}）`; }
     }
     if (a.id === "dead" && !o.outrage) btn.disabled = true;
@@ -1247,7 +1282,7 @@ function tierOfLearned(learned) { return TIERS.find(t => learned < t.maxLearned)
 function tierOf(v) { return tierOfLearned(uniqueReadPages(v.reads)); }
 function paramsOf(reads) { return (uniqueReadPages(reads) * 0.76).toFixed(2) + "M"; }
 
-/* 电费：接单中的显卡每秒烧钱，训练是主动干活不收 */
+/* 电费：公共服务和订单中的显卡每秒烧钱，训练是主动干活不收 */
 const POWER_PER_CARD = 0.1;
 function powerCost() { return servingCards() * POWER_PER_CARD; }
 
@@ -1255,8 +1290,8 @@ function jobCards(j) {
   const v = S.versions.find(x => x.no === j.verNo);
   return v ? tierOf(v).cards : 1;
 }
-function servingCards() { return S.jobs.reduce((n, j) => n + jobCards(j), 0); }
-function idleCards() { return S.cards - servingCards(); }
+function servingCards() { return publicCards() + S.jobs.reduce((n, j) => n + jobCards(j), 0); }
+function idleCards() { return S.cards - servingCards() - (training?.perSec || 0); }
 
 const PACK_SIZE = 10;
 const PACK_FRESH = { loose: 6, select: PACK_SIZE };
@@ -1369,7 +1404,7 @@ function renderProgress() {
   const bar = ui("train-progress"), status = ui("train-status");
   if (finishNotice !== null) return;
   if (!training) {
-    status.textContent = !S.cards ? "先买一张二手显卡，再挑一包语料。" : !S.inventory.length ? "给仓鼠买点书，就能开训了。" : !idleCards() ? "显卡都在接单中。" : `准备就绪 · 将使用全部 ${idleCards()} 张空闲显卡`;
+    status.textContent = !S.cards ? "先买一张二手显卡，再挑一包语料。" : !S.inventory.length ? "给仓鼠买点书，就能开训了。" : !idleCards() ? "显卡都在提供服务。" : `准备就绪 · 将使用全部 ${idleCards()} 张空闲显卡`;
     return;
   }
   const { elapsed, total, left, perSec } = training;
@@ -1523,7 +1558,7 @@ function alignTick() {
 }
 
 /* 发布：快照当前仓鼠为不可变版本 */
-function publish() {
+function publish(c) {
   if (totalReads(S.reads) === 0) { toast("还没读过任何页，发布不了"); return; }
   S.versionNo += 1;
   S.flags.launched = true;
@@ -1541,13 +1576,7 @@ function publish() {
   };
   S.versions.push(v);
   v.align = { ...S.align };
-  v.name += " · " + tierOf(v).name;
-  /* 发布路线：闭源独家收费，开源换社区生态。老存档无牌照按 1.0 算 */
-  v.license = document.getElementById("publish-license").value;
-  if (v.license === "open") v.name += " · 开源";
-  postNews(releasePosts(v,S.versions.at(-2)));
-  if (v.license === "open") incident(v,"#"+v.name+"开源# 赛博菩萨！权重已经传疯了，现在人人都有仓鼠了。","开源发布 · 社区沸腾");
-  else incident(v,"#"+v.name+"发布# 又闭源。它家模型是教会的，只传弟子不传外人。","闭源发布 · 接单×1.2");
+  announceVersion(v,c);
   if (!hadStatement && S.flags.statement) incident(v,"#官方回应仓鼠冒烟# 等了四个版本，终于知道我属于极少数用户了。","更新公告 · 轻微冒烟",0);
   if (S.selVersion === -1) S.selVersion = v.no;
   log(`发布了 ${v.name}（读 ${v.total} 页次，平均 ${v.avgRepeat.toFixed(1)} 遍）。`);
@@ -1949,7 +1978,7 @@ function startOrder(orderId) {
   const v = S.versions.find(x => x.no === S.selVersion);
   if (!v) { toast("先在实验室发布并选中一个版本"); return; }
   const tier = tierOf(v);
-  if (servingCards() + tier.cards > S.cards) { toast(`显存不够：${tier.name} 档模型需要 ${tier.cards} 张空闲显卡`); return; }
+  if (tier.cards > idleCards()) { toast(`显存不够：${tier.name} 档模型需要 ${tier.cards} 张空闲显卡`); return; }
   if (!orderCheck(order, v)) {
     const f = orderFail(order, v);
     if (orderId === "otome" && assessOrder(order,v).find(r => !r.pass)?.key === "safety") S.flags.friendzone = true;
@@ -1990,7 +2019,12 @@ function licenseMult(v) {
 function opensourceVersion() {
   const v = S.versions.find(x => x.no === S.selVersion);
   if (!v || v.license === "open") return;
+  if (!confirm("开源后不能撤回。公共部署会释放显卡，企业订单按开源倍率结算。继续吗？")) return;
+  v.live = false;
   v.license = "open";
+  welcomeUsers(v);
+  for (const id of ["versions","hire"]) ui(id)._versions = null;
+  for (const sel of document.querySelectorAll(".cmp select")) sel.dataset.rebuild = "1";
   if (!v.name.endsWith("开源")) v.name += " · 开源";
   log(`${v.name} 已开源送别。权重交给了社区，从今往后它属于所有人。`);
   incident(v, "#"+v.name+"开源# 它永远活在我的硬盘里。谢谢老板，后会有期。", "开源送别 · 好结局", 0);
@@ -2112,13 +2146,17 @@ function renderProfile() {
 function renderBusiness() {
   ui("stock").textContent = "显卡 · 语料 " + S.inventory.length + " 页";
   ui("wallet").textContent = "余额 " + Math.floor(S.money) + " 块";
+  ui("fleet-count").textContent = S.versions.length ? S.versions.filter(v=>v.live).length+" 在线 / "+S.versions.length+" 版" : "暂无版本";
+  ui("public-usage").textContent = "公共部署 "+publicCards()+" 卡 · 企业 "+(servingCards()-publicCards())+" 卡 · 训练 "+(training?.perSec||0)+" 卡";
+  if (ui("fleet").open) renderFleet();
+  if (ui("launch").open) previewLaunch();
   ui("job-gpus").textContent = "可用 " + idleCards() + " 卡";
   ui("card-list").textContent = idleCards()+" / "+S.cards+" 张";
   ui("gross").textContent = "+"+(Math.round(incomePerSec()*100)/100)+" 块";
   ui("power").textContent = "−"+powerCost().toFixed(1)+" 块";
   ui("wages").textContent = "−"+(aligning ? ALIGN_COST : 0)+" 块";
   ui("eco").textContent = "+"+pluginIncome().toFixed(1)+" 块";
-  ui("plugin-count").textContent = S.plugins.length ? S.plugins.length+" 款 · +"+pluginIncome().toFixed(1)+"/秒" : "尚无生态";
+  ui("plugin-count").textContent = !hasCommunity() ? (S.plugins.length ? "暂停分成" : "待部署或开源") : S.plugins.length ? S.plugins.length+" 款 · +"+pluginIncome().toFixed(1)+"/秒" : "尚无生态";
   ui("contracts").replaceChildren();
   for (const j of S.jobs) {
     const line = document.createElement("div");
@@ -2149,6 +2187,7 @@ function setupDesk() {
     const dlg = ui(b.dataset.open);
     if (dlg.id === "awards") ui("award-count").classList.remove("new");
     if (dlg.id === "phone") openPhone();
+    if (dlg.id === "fleet") { delete ui("fleet-list").dataset.state; renderFleet(); }
     if (dlg.id === "plugins") renderPlugins();
     if (dlg.id === "ops") renderOps();
     dlg.showModal();
@@ -2183,7 +2222,7 @@ function setupDesk() {
 
 function render() {
   const status = document.getElementById("activity");
-  status.textContent = training ? "训练中" : aligning ? "对齐中" : S.jobs.length ? "接单中" : "待机中";
+  status.textContent = training ? "训练中" : aligning ? "对齐中" : S.jobs.length ? "接单中" : publicOnline() ? "服务中" : "待机中";
   status.classList.toggle("busy", Boolean(training));
   document.getElementById("jobs").textContent = S.jobs.length + " / " + ORDERS.length + " 进行中";
   drawRoom(sceneTick);
@@ -2259,7 +2298,7 @@ function renderLog() {
 function renderOrders() {
   const obox = document.getElementById("orders");
   // 收入每秒更新，保持订单按钮焦点和滚动位置。
-  const state = JSON.stringify([S.selVersion, S.cards, S.jobs, S.selVersion === -1 && [totalReads(S.reads), S.align]]);
+  const state = JSON.stringify([S.selVersion, idleCards(), S.jobs, S.selVersion === -1 && [totalReads(S.reads), S.align]]);
   if (obox.dataset.state === state && obox._versions === S.versions) return;
   obox.dataset.state = state;
   obox._versions = S.versions;
@@ -2293,7 +2332,7 @@ function renderOrders() {
     else {
       const t = selV ? tierOf(selV) : null;
       btn.textContent = !t ? "先发布并选中版本" : qualified ? `接单（占 ${t.cards} 卡）` : "试着投简历";
-      btn.disabled = !t || idleCards() <= 0;
+      btn.disabled = !t || idleCards() < t.cards;
       btn.addEventListener("click", () => startOrder(o.id));
     }
     div.appendChild(btn);
@@ -2321,7 +2360,7 @@ function importSave(file) {
       S = Object.assign(freshState(), data);
       restorePhone();
       restoreMedals();
-      training = null; lastAsk = null; previousSeed = null;
+      training = null; aligning = null; lastAsk = null; previousSeed = null;
       resetProgress();
       for (const sel of document.querySelectorAll(".cmp select")) sel.dataset.rebuild = "1";
       save(); render(); resetQuestion(); refreshWire();
@@ -2343,7 +2382,7 @@ function tick() {
     const v = S.versions.find(x => x.no === j.verNo);
     if (!v || !isFaking(v) || Math.random() >= 0.004) continue;
     const o = ORDERS.find(o => o.id === j.orderId) || { pay: 1 };
-    const fine = Math.max(5, o.pay * 5);
+    const fine = Math.max(5, o.pay * 5) * (v.pitch===1 ? 2 : 1);
     S.money = Math.max(0, S.money - fine);
     if (!v.leakReported) {
       v.leakReported = true;
@@ -2366,10 +2405,12 @@ function tick() {
     if (S.money < 0) {
       /* 交不起电费，拉闸 */
       S.money = 0;
-      if (S.jobs.length) {
+      if (S.jobs.length || publicOnline()) {
+        for (const v of S.versions) if (v.live) { v.live=false; v.retired=true; }
         S.jobs = [];
+        if (ui("plugins").open) renderPlugins();
         toast("交不起电费，机房被拉闸了");
-        log("交不起电费，机房被拉闸，所有合作中断。先敲键盘回口血吧。");
+        log("交不起电费，机房被拉闸，公共服务与企业合同中断。先敲键盘回口血吧。");
       }
     }
     save(); render();
@@ -2445,7 +2486,7 @@ function init() {
       startTrain();
     }
   });
-  document.getElementById("btn-publish").addEventListener("click", publish);
+  initLaunch();
   document.getElementById("btn-rename").addEventListener("click", () => {
     const name = prompt("给仓鼠改个名字：", S.modelName);
     if (name && name.trim()) { S.modelName = name.trim().slice(0, 12); save(); render(); }

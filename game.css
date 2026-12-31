@@ -255,3 +255,28 @@ button.gate{border:2px solid var(--ink);border-radius:7px;box-shadow:inset 0 3px
  nav .gate:has(.new){position:relative}nav .gate:has(.new):after{content:"";position:absolute;top:4px;right:4px;width:8px;height:8px;background:#b52040;border-radius:50%}
  .company{order:-2}.ledger{order:-1}
 }
+
+/* 发布会与公共服务 */
+.fleet-entry{width:100%;justify-content:space-between;background:#d5edff;margin-bottom:10px}
+#launch,#fleet{width:min(94vw,560px);--bar:#ffcf78}
+#fleet{--bar:#a9d9ff}
+#launch h2:after{display:none}
+#launch h2 button{margin-left:auto}
+#launch .choices{display:flex;flex-wrap:wrap;gap:10px}
+.choices label{flex:1;min-width:130px;font-weight:bold;font-size:13px}
+.choices select{display:block;width:100%;margin-top:5px}
+.press{position:relative;margin:16px 0 10px;padding:14px;border:2px solid;border-radius:6px;background:#fffef9;box-shadow:3px 3px #dfcba9}
+.press b{font-size:13px;color:#874936}
+#announcement,.release-item p,.post.official p{white-space:pre-line;overflow-wrap:anywhere}
+#announcement{margin-top:8px;line-height:1.7}
+#announcement:first-line{font-weight:bold;font-size:19px}
+#impact{font-weight:bold;color:#316b5c;margin:14px 0 4px}
+#announce{width:100%;margin:16px 0 3px;min-height:44px}
+.release-item{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:14px 0;border-top:2px dashed #ddcbb1;margin-top:10px;overflow-wrap:anywhere}
+.release-item button{grid-column:2;grid-row:1/3;background:#ffdf8c}
+.release-item details,.release-item .hint{grid-column:1/-1}
+.release-item:has(button) .hint{grid-column:1}
+.release-item summary{cursor:pointer;color:#765438}
+.release-item p{margin:8px 0 0;background:#fff;padding:10px}
+.post.official{background:#fff2cf}
+@media(max-width:470px){.release-item:has(button) .hint,.release-item button{grid-column:1/-1;grid-row:auto}.choices label{min-width:100%}}

@@ -12,9 +12,10 @@ function renderCompany() {
     ui(key+"-bar").style.width = Math.min(100,100*value/cap)+"%";
   }
   ui("brief").textContent = outrage >= 3 ? "用户参与讨论的意愿强烈。合同收入 −15%。"
+    : !hasCommunity() && S.plugins.length ? "社区暂停营业。请部署或开源模型。"
     : weirdPlugins().length ? "第三方开发者正在探索新的亲密关系。"
     : boostMult()>1 ? "自然流量增长显著。采购部辛苦了。"
-    : S.ops.indulgence ? "付费用户已享有全部免费权益。"
+    : indulgenceIncome() ? "付费用户已享有全部免费权益。"
     : faith >= 20 ? "用户正自发承担本公司的公关工作。"
     : outrage ? "品牌已引发用户自发讨论。"
     : S.jobs.length ? "仓鼠已实现就业。薪酬由公司代收。"
@@ -33,7 +34,7 @@ function startWire() {
     if (newest !== feed[0]) index = 0;
     newest = feed[0];
     onAir = feed[index++ % (feed.length || 1)] || null;
-    text.textContent = onAir ? (onAir.hot ? "热搜  ◆  " : "") + (SOURCES[onAir.site]?.name || "鼠圈") + " ｜ " + onAir.text
+    text.textContent = onAir ? (onAir.hot ? "热搜  ◆  " : "") + (onAir.official ? "官方" : SOURCES[onAir.site]?.name || "鼠圈") + " ｜ " + onAir.text
       : "本台正在等待第一条鼠圈动态。";
     if (calm.matches || !onAir) {
       text.style.cssText = "width:auto;white-space:normal;overflow-wrap:anywhere;padding:6px 0";

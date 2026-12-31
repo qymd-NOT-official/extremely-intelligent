@@ -1,0 +1,30 @@
+// 在仓库根目录运行 node tests/release.cjs。隔离游戏状态，不读写浏览器存档。
+const assert=require('assert'),fs=require('fs'),s=fs.readFileSync('index.html','utf8');
+new Function("assert",fs.readFileSync('release.js','utf8')+fs.readFileSync('desk.js','utf8')+s.slice(s.indexOf('const SOURCES ='),s.lastIndexOf('init();'))+`
+const nodes={},document={getElementById(id){return nodes[id]??={dataset:{},classList:{toggle(){}},firstElementChild:{style:{}},showModal(){}}},querySelectorAll(){return []}},icon=()=>"",localStorage={setItem(){}},confirm=()=>true;
+render=()=>{};renderCompany=()=>{};toast=()=>{};alignTick=()=>{};
+S=freshState();restorePhone();restoreMedals();S.cards=2;S.money=100;S.reads={1:30};S.corpus={1:{source:'tieba',quality:'loose'}};
+ui('pitch').value='1';ui('publish-license').value='closed';ui('service').value='later';
+Math.random=()=>0;maybeSpawnPlugin();assert.equal(S.plugins.length,0);
+for(let i=0;i<3;i++)publish(campaign());
+assert(S.flags.notYet);assert.equal(pluginHeat(),0);assert.equal(powerCost(),0);assert(!S.versions[0].tested);
+S.ops.indulgence=true;assert.equal(indulgenceIncome(),0);
+const v=S.versions[0];training={perSec:2};togglePublic(v);assert(!v.live);training=null;togglePublic(v);
+assert(v.live&&v.tested);assert.equal(pluginHeat(),110);assert.equal(idleCards(),1);assert.equal(powerCost(),.1);assert.equal(indulgenceIncome(),.5);
+maybeSpawnPlugin();assert(pluginIncome()>0);togglePublic(v);assert.equal(pluginIncome(),0);assert.equal(idleCards(),2);assert.equal(indulgenceIncome(),0);
+togglePublic(v);assert(pluginIncome()>0);
+S.selVersion=1;opensourceVersion();assert(!v.live);assert(hasCommunity());assert.equal(idleCards(),2);
+S.versions=[];S.ops.indulgence=false;S.money=0;S.versionNo=0;S.plugins=[];ui('service').value='now';publish(campaign());assert(publicOnline());Math.random=()=>.99;tick();assert(!publicOnline());assert.equal(idleCards(),2);
+ui('publish-license').value='open';publish(campaign());assert(hasCommunity());assert.equal(publicCards(),0);
+// 老档没有 live 字段，已有合同照常占卡，开源版本继续支持社区。
+const old=JSON.parse(JSON.stringify(S));
+for(const v of old.versions){delete v.live;delete v.tested}
+old.jobs=[{verNo:1,orderId:'rhythm'}];
+S=Object.assign(freshState(),old);restorePhone();
+assert(!publicOnline()&&hasCommunity());assert.equal(idleCards(),1);
+togglePublic(S.versions[0]);assert.equal(idleCards(),0);
+const restored=JSON.parse(JSON.stringify(S));S=restored;restorePhone();assert.equal(idleCards(),0);
+togglePublic(S.versions[0]);assert.equal(idleCards(),1);assert.equal(S.jobs.length,1);
+for(let i=0;i<6;i++){ui('pitch').value=String(i);assert(campaign().copy.includes(PITCHES[i][1]))}
+console.log('OK release / cards / offline / old saves / 6 pitches');
+`)(assert)

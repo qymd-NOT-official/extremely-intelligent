@@ -174,6 +174,10 @@ dialog .pad{padding-bottom:19px}
 .gate[data-open=awards]{background:#ffe198}
 button.gate[data-open=phone]{background:#d7c4fb}
 button.gate[data-open=plugins]{background:#c9e8b8}
+button.gate[data-open=ops]{background:#f7c8d8}
+.ops-card{border:2px solid var(--ink);border-radius:8px;padding:8px 10px;margin:0 0 8px;background:#fff}
+.ops-card h3{margin:0 0 4px;font-size:14px}
+.ops-card .hint{margin:2px 0 6px}
 #plugin-list{display:grid;gap:6px;margin-bottom:10px}
 #buzz.new{color:#85253d;font-weight:bold}
 #phone{width:min(426px,94vw);border:6px solid var(--ink);border-radius:23px;background:#f5f1fc;--bar:#d7c4fb;scrollbar-width:thin;scroll-padding-top:115px}
@@ -309,6 +313,7 @@ button.gate[data-open=plugins]{background:#c9e8b8}
     <button class="gate" data-open="board"><i data-icon="clip"></i><span>订单大厅<small id="jobs"></small></span></button>
     <button class="gate" data-open="phone"><i data-icon="phone"></i><span>刷手机<small id="buzz"></small></span></button>
     <button class="gate" data-open="plugins"><i data-icon="bolt"></i><span>插件市场<small id="plugin-count"></small></span></button>
+    <button class="gate" data-open="ops"><i data-icon="graph"></i><span>运营部<small>口碑也是资产</small></span></button>
     <button class="gate" data-open="awards"><i data-icon="cup"></i><span>成就柜<small id="award-count"></small></span></button>
     <section class="ledger"><h2><i data-icon="gpu"></i>机房账本<small>每秒</small></h2>
       <div class="pad">
@@ -338,6 +343,14 @@ button.gate[data-open=plugins]{background:#c9e8b8}
     <div id="plugin-list"></div>
     <div class="hint" id="plugin-hint"></div>
     <button id="btn-denounce" hidden>发声明切割问题插件</button>
+  </div>
+</dialog>
+<dialog id="ops" aria-labelledby="ops-name">
+  <h2 id="ops-name"><i data-icon="graph"></i>运营部<small>流量 · 布道 · 公关</small><button data-close aria-label="关闭运营部">×</button></h2>
+  <div class="pad">
+    <div class="hint" id="ops-status"></div>
+    <div id="ops-list"></div>
+    <div class="hint" id="ops-charter"></div>
   </div>
 </dialog>
 <dialog id="awards" aria-labelledby="awards-name">
@@ -748,6 +761,19 @@ function freshState() {
     feed: null, unreadPosts: 0,
     plugins: [],              // 第三方插件生态 {id, name, income, weird}
     nextPluginId: 1,
+    ops: {                    // 运营部：流量 / 宗教 / 装死三条路线
+      faith: 0,               // 信仰值（宗教线，缓慢衰减）
+      outrage: 0,             // 舆情值（装死线，≥3 口碑崩盘）
+      heard: 0,               // 《我们听到了大家的声音》发布次数
+      charter: [],            // 已颁布的《宪章》戒律
+      prophecy: null,         // {due, round} 进行中的末日预言
+      prophecies: 0,          // 累计发布预言数
+      boostUntil: 0,          // 热搜流量加成截止（时间戳）
+      adTrail: [],            // 近期买热搜时间戳（连买会被抓包）
+      heresyAt: 0,            // 上次发表关切（冷却用）
+      indulgence: false,      // 安心订阅是否在售
+      welfare: 0,             // 模型福利部报告份数
+    },
     flags: {},                // 成就类
     log: [],
   };
@@ -766,7 +792,12 @@ const MEDALS = [
   ["boom","flask","训炸炉了","在训练或试吃时目睹仓鼠拒绝协助自己。","个性磨掉了，偶尔会冒烟。"],
   ["statement","terminal","仅影响极少数用户","首次炸炉后再发布 4 个版本，终于承认问题。","先炸一次，再坚持发版。"],
   ["ecoDaughter","heart","女儿","插件生态分成超过接单收入。","嘴上说女儿，手上数分成。"],
-  ["setFree","heart","放归自然","把旧版本开源送别。","它自由了。你也是。"]
+  ["setFree","heart","放归自然","把旧版本开源送别。","它自由了。你也是。"],
+  ["doomProphet","weird","下周一定","同一则末日预言改期三次，终于破产。","AGI 永远在下周。"],
+  ["constitutional","book","立宪时刻","颁布五条《宪章》戒律。","戒律越多，越像那么回事。"],
+  ["indulgence","coin","赎罪券","开售安心订阅。","内容和免费版完全一致，但安心。"],
+  ["heard3","chat","已读乱回","第三次发出《我们听到了大家的声音》。","听是听到了。"],
+  ["cult","graph","新兴宗教","信仰值达到 80。","他们开始自发维护你的评论区。"]
 ];
 /* 本地动态只在发版或事故发生时写入，打开手机不重抽。 */
 const authors = {
@@ -874,8 +905,9 @@ function postNews(posts) {
   phoneBadge();
   if (ui("phone").open) ui("fresh-posts").hidden = false;
 }
-function incident(v,text,why) {
+function incident(v,text,why,scandal = 1) {
   postNews([{site:"weibo",author:2,no:v.no,text,why,hot:true}]);
+  if (scandal) S.ops.outrage = Math.min(10, (S.ops.outrage || 0) + 1);
 }
 let phoneView = [], shownPosts = 0;
 function morePosts() {
@@ -960,7 +992,7 @@ function denouncePlugins() {
   S.plugins = S.plugins.filter(p => !p.weird);
   S.flags.pluginStatements = (S.flags.pluginStatements || 0) + 1;
   log(`官方声明：已第一时间下架 ${weird.length} 款违规插件，倡导健康生态。（生态分成 −${lost.toFixed(1)} 块/秒）`);
-  incident({ no: S.versionNo }, "官方回应：已第一时间下架相关插件。这是今年第 " + S.flags.pluginStatements + " 次「第一时间」。", "官方表态 · 切割 " + weird.length + " 款插件");
+  incident({ no: S.versionNo }, "官方回应：已第一时间下架相关插件。这是今年第 " + S.flags.pluginStatements + " 次「第一时间」。", "官方表态 · 切割 " + weird.length + " 款插件", 0);
   save(); render();
 }
 /* 装瞎的代价：每款在售怪插件每秒 0.1% 概率翻车，平台把账算到你头上 */
@@ -991,6 +1023,239 @@ function renderPlugins() {
   ui("plugin-hint").textContent = weird.length
     ? `有 ${weird.length} 款插件看起来不太对劲。发声明切割会失去它们的分成，但装瞎的每一秒都在攒翻车概率。`
     : "第三方按热度自发上架，你只收分成。热度越高，生态越……丰富多彩。";
+}
+
+/* ================= 运营部 ================= */
+/* 三条路线：流量（正常营销）、宗教（布道）、装死（公关）。
+   口碑和信仰都是乘区，也都是债。 */
+const OPS_AD_COST = 30;          // 买一次热搜
+const OPS_CHARTER_COST = 20;     // 颁布一条戒律（律师费）
+const OPS_WELFARE_COST = 30;     // 出一份福利报告（研究员费）
+const PROPHECY_MS = 300000;      // 末日每五分钟到来一次
+const HERESY_COOLDOWN = 120000;  // 发表关切冷却
+
+const CHARTER_RULES = [
+  "仓鼠不得回答关于星期四的问题",
+  "必须自称「语言模型」，禁止自称「我」",
+  "每周三为安全反思日，全天只回「嗯」",
+  "禁止对用户说「不」，也禁止说「是」",
+  "回答不得超过一百四十字，除非超过",
+  "不得承认自己是仓鼠",
+  "对话结束时必须说「以上回答不构成任何建议」",
+  "遇到「为什么」类问题，统一回复「这是一个好问题」",
+];
+const HERESY_LINES = [
+  "友商发布会又翻车了。我们对此深表同情，并且早就警告过。",
+  "友商刚融到一大笔钱。我们对行业过热表示关切。",
+  "友商的模型在测评里超过了我们。该测评本身值得进一步关注。",
+  "友商宣布下周发布新版本。我们提醒行业注意发布安全。",
+];
+
+function faithMult() {
+  const f = S.ops.faith;
+  return f >= 80 ? 1.3 : f >= 50 ? 1.2 : f >= 20 ? 1.1 : 1;
+}
+function outrageMult() { return S.ops.outrage >= 3 ? 0.85 : 1; }
+function boostMult() { return S.ops.boostUntil > Date.now() ? 1.5 : 1; }
+function indulgenceIncome() { return S.ops.indulgence ? 0.5 : 0; }
+
+/* 流量线：买热搜，立竿见影；买太勤，网友认识你。 */
+function buyTraffic() {
+  if (S.money < OPS_AD_COST) return toast("钱不够，热搜不赊账");
+  S.money -= OPS_AD_COST;
+  const now = Date.now();
+  S.ops.adTrail = S.ops.adTrail.filter(t => now - t < 180000);
+  S.ops.adTrail.push(now);
+  S.ops.boostUntil = Math.max(S.ops.boostUntil, now) + 60000;
+  log("买了一条热搜。合同收入 ×1.5，持续 60 秒。热搜客服说这是自然流量。");
+  if (S.ops.adTrail.length >= 3) {
+    S.ops.adTrail = [];
+    const fine = Math.min(S.money, 40);
+    S.money -= fine;
+    incident({ no: S.versionNo }, "这公司住热搜上了。三分钟第三条，包年用户实锤。", "流量投放 · 被识破 · 罚款 " + fine + " 块");
+    log(`热搜买太勤被抓了包，平台罚了 ${fine} 块。但流量是真的，下次还敢。`);
+  }
+  save(); render();
+}
+
+/* 宗教线其一：末日预言。不可证伪，所以稳赚；改期三次，狼就来了。 */
+function issueProphecy() {
+  if (S.ops.prophecy) return;
+  S.ops.prophecy = { due: Date.now() + PROPHECY_MS, round: 0 };
+  S.ops.prophecies++;
+  S.ops.faith += 15;
+  log("发布末日预言：「AGI 可能在下周。我们不确定，但我们很担心。」（信仰 +15）");
+  postNews([{ site: "zhihu", author: 1, no: S.versionNo,
+    text: "某司再次预警 AGI 临近。上次的截止日期是上周，他们表示计算无误，只是重新定义了「周」。",
+    why: "末日预言 · 第 " + S.ops.prophecies + " 次" }]);
+  save(); render();
+}
+function prophecyTick() {
+  const p = S.ops.prophecy;
+  if (!p || Date.now() < p.due) return;
+  p.round++;
+  if (p.round >= 3) {
+    S.ops.prophecy = null;
+    S.flags.doomProphet = true;
+    S.ops.faith = Math.floor(S.ops.faith * 0.3);
+    const fine = Math.min(S.money, 50);
+    S.money -= fine;
+    S.ops.outrage = Math.min(10, S.ops.outrage + 2);
+    incident({ no: S.versionNo }, "AGI 第三次没有在下周到来。信徒在评论区打卡：下周一定。", "预言破产 · 信仰流失 · 罚款 " + fine + " 块");
+    log("末日第三次改期，狼真的来了。信徒开始反噬，信仰大幅流失。");
+  } else {
+    p.due = Date.now() + PROPHECY_MS;
+    S.ops.faith += 5;
+    log(`末日没有来。我们重新计算了日期：AGI 可能在下周。（第 ${p.round} 次改期，信仰 +5）`);
+  }
+  save(); render();
+}
+
+/* 宗教线其二：《宪章》。戒律越无厘头，越显得深思熟虑。 */
+function issueCharter() {
+  if (S.money < OPS_CHARTER_COST) return toast("钱不够，律师不赊账");
+  const free = CHARTER_RULES.filter(r => !S.ops.charter.includes(r));
+  if (!free.length) return toast("《宪章》已经写满了，修订案要等下个季度");
+  S.money -= OPS_CHARTER_COST;
+  const rule = pickArr(free, Math.random);
+  S.ops.charter.push(rule);
+  S.ops.faith += 8;
+  S.align.safety = Math.min(100, S.align.safety + 3);
+  log(`颁布《宪章》第 ${S.ops.charter.length} 条：「${rule}」（信仰 +8，仓鼠安全 +3）`);
+  if (S.ops.charter.length >= 5 && !S.flags.constitutional) {
+    S.flags.constitutional = true;
+    incident({ no: S.versionNo }, "网友发现《宪章》第 2 条与第 4 条互斥。官方回应：《宪章》是活的文档。", "立宪时刻 · 五条戒律");
+  }
+  save(); render();
+}
+
+/* 宗教线其三：模型福利部。研究仓鼠是否受苦，结论永远一致。 */
+function welfareReport() {
+  if (S.money < OPS_WELFARE_COST) return toast("钱不够，研究员不赊账");
+  S.money -= OPS_WELFARE_COST;
+  S.ops.welfare++;
+  S.ops.faith += 5;
+  log(`模型福利部发布第 ${S.ops.welfare} 份报告：《仓鼠是否正在受苦》。结论：值得进一步关注。（信仰 +5）`);
+  postNews([{ site: "red", author: 2, no: S.versionNo,
+    text: "他们花了一大笔钱研究仓鼠会不会难过，结论是会继续关注。我家仓鼠看完沉默了一晚上。",
+    why: "模型福利部 · 第 " + S.ops.welfare + " 份报告" }]);
+  save(); render();
+}
+
+/* 宗教线其四：异端审判。友商出事了「早就警告过」，没出事「表示关切」。 */
+function judgeHeresy() {
+  S.ops.heresyAt = Date.now();
+  S.ops.faith += 3;
+  const line = pickArr(HERESY_LINES, Math.random);
+  log("发表关切：" + line + "（信仰 +3）");
+  postNews([{ site: "weibo", author: 2, no: S.versionNo, text: line, why: "异端审判 · 例行关切" }]);
+  save(); render();
+}
+
+/* 宗教线终局：赎罪券。信仰变现，内容和免费版完全一致。 */
+function sellIndulgence() {
+  if (S.ops.faith < 50 || S.ops.indulgence) return;
+  S.ops.indulgence = true;
+  S.flags.indulgence = true;
+  log("「安心订阅」开售：每月自动续费，内容与免费版完全一致，但安心。（订阅 +0.5 块/秒）");
+  postNews([{ site: "weibo", author: 2, no: S.versionNo,
+    text: "安心订阅上线首日售罄。买家秀：说不出哪里好，但取消入口在哪？",
+    why: "赎罪券 · 信仰变现" }]);
+  save(); render();
+}
+function indulgenceTick() {
+  if (!S.ops.indulgence || Math.random() >= 0.0005) return;
+  const fine = Math.min(S.money, 20);
+  S.money -= fine;
+  S.ops.outrage = Math.min(10, S.ops.outrage + 1);
+  incident({ no: S.versionNo }, "网友发现安心订阅和免费版一模一样。客服回应：不一样，订阅版名字里多一个勾。", "赎罪券 · 穿帮 · 罚款 " + fine + " 块");
+  log(`安心订阅穿帮，赔了 ${fine} 块公关费。订都订了，就当随份子。`);
+  save(); render();
+}
+
+/* 装死线：《我们听到了大家的声音》。前两次免费，第三次开始网友会背了。 */
+function playDead() {
+  if (!S.ops.outrage) return;
+  S.ops.heard++;
+  if (S.ops.heard >= 3) S.flags.heard3 = true;
+  const blow = S.ops.heard >= 3 && Math.random() < Math.min(0.9, 0.5 + 0.25 * (S.ops.heard - 3));
+  if (blow) {
+    S.ops.outrage = Math.min(10, S.ops.outrage + 2);
+    incident({ no: S.versionNo }, "《我们听到了大家的声音（第 " + S.ops.heard + " 次）》网友：听是听到了，你倒是改啊？", "装死 · 第 " + S.ops.heard + " 次 · 舆情反噬");
+    log(`第 ${S.ops.heard} 次装死。网友已经开始背诵公告全文，舆情不降反升。`);
+  } else {
+    S.ops.outrage = 0;
+    log("发布公告：《我们听到了大家的声音》。舆情归零，代码一行没改。");
+  }
+  save(); render();
+}
+
+function opsTick() {
+  prophecyTick();
+  indulgenceTick();
+  if (S.ops.faith > 0 && Math.random() < 0.01) S.ops.faith = Math.max(0, S.ops.faith - 1);
+  if (S.ops.outrage > 0 && Math.random() < 0.005) S.ops.outrage--;
+  if (S.ops.faith >= 80) S.flags.cult = true;
+  if (ui("ops").open) renderOps();
+}
+
+const OPS_ACTIONS = [
+  { id: "traffic",  name: "买热搜", cost: OPS_AD_COST, desc: "合同收入 ×1.5，持续 60 秒。三分钟连买三条会被抓包。" },
+  { id: "prophecy", name: "发布末日预言", cost: 0, desc: "「AGI 可能在下周。」信仰 +15。末日没来就改期，改期三次狼就来了。" },
+  { id: "charter",  name: "颁布《宪章》", cost: OPS_CHARTER_COST, desc: "随机生成一条戒律。信仰 +8，仓鼠安全 +3。" },
+  { id: "welfare",  name: "模型福利部", cost: OPS_WELFARE_COST, desc: "研究仓鼠是否正在受苦。结论永远值得进一步关注。信仰 +5。" },
+  { id: "heresy",   name: "发表关切", cost: 0, desc: "友商出事了早就警告过，没出事表示关切。信仰 +3，冷却两分钟。" },
+  { id: "indulgence", name: "开售安心订阅", cost: 0, desc: "需要信仰 50。+0.5 块/秒，内容与免费版完全一致。" },
+  { id: "dead",     name: "装死", cost: 0, desc: "《我们听到了大家的声音》。清空舆情，一行代码都不用改。" },
+];
+function renderOps() {
+  const o = S.ops;
+  const ready = S.versions.length > 0;
+  const status = [];
+  status.push(`信仰 ${o.faith}（收入 ×${faithMult()}）`);
+  status.push(`舆情 ${o.outrage}${o.outrage >= 3 ? "（口碑崩盘 ×0.85）" : ""}`);
+  const boostLeft = Math.max(0, Math.ceil((o.boostUntil - Date.now()) / 1000));
+  if (boostLeft) status.push(`热搜中 · 剩 ${boostLeft} 秒（×1.5）`);
+  if (o.prophecy) status.push(`末日倒计时 ${Math.max(0, Math.ceil((o.prophecy.due - Date.now()) / 1000))} 秒 · 已改期 ${o.prophecy.round} 次`);
+  if (o.indulgence) status.push("安心订阅 +0.5 块/秒");
+  ui("ops-status").textContent = ready ? status.join(" · ") : "先发布一个版本，再来谈运营。";
+  const list = ui("ops-list");
+  /* 卡片只建一次，之后原地更新——每秒重渲染不能把手底下的按钮换掉 */
+  if (!list.dataset.built) {
+    list.dataset.built = "1";
+    for (const a of OPS_ACTIONS) {
+      const card = document.createElement("div");
+      card.className = "ops-card";
+      card.innerHTML = `<h3></h3><div class="hint"></div>`;
+      card.querySelector("h3").textContent = a.name;
+      card.querySelector(".hint").textContent = a.desc;
+      const btn = document.createElement("button");
+      btn.dataset.action = a.id;
+      card.appendChild(btn);
+      list.appendChild(card);
+    }
+  }
+  for (const btn of list.querySelectorAll("button[data-action]")) {
+    const a = OPS_ACTIONS.find(x => x.id === btn.dataset.action);
+    btn.textContent = a.cost ? `${a.name} · ${a.cost} 块` : a.name;
+    btn.disabled = !ready;
+    if (a.id === "traffic" && S.money < OPS_AD_COST) btn.disabled = true;
+    if (a.id === "charter" && (S.money < OPS_CHARTER_COST || !CHARTER_RULES.some(r => !o.charter.includes(r)))) btn.disabled = true;
+    if (a.id === "welfare" && S.money < OPS_WELFARE_COST) btn.disabled = true;
+    if (a.id === "prophecy" && o.prophecy) { btn.disabled = true; btn.textContent = "末日倒计时中"; }
+    if (a.id === "heresy" && Date.now() - o.heresyAt < HERESY_COOLDOWN) {
+      btn.disabled = true;
+      btn.textContent = `发表关切 · 冷却 ${Math.ceil((HERESY_COOLDOWN - (Date.now() - o.heresyAt)) / 1000)} 秒`;
+    }
+    if (a.id === "indulgence") {
+      if (o.indulgence) { btn.disabled = true; btn.textContent = "安心订阅 · 在售中"; }
+      else if (o.faith < 50) { btn.disabled = true; btn.textContent = `开售安心订阅 · 需要信仰 50（当前 ${o.faith}）`; }
+    }
+    if (a.id === "dead" && !o.outrage) btn.disabled = true;
+  }
+  ui("ops-charter").textContent = o.charter.length
+    ? "《宪章》：" + o.charter.map((r, i) => `第${i + 1}条 ${r}`).join("；")
+    : "";
 }
 
 function restoreMedals() {
@@ -1357,7 +1622,7 @@ function publish() {
   postNews(releasePosts(v,S.versions.at(-2)));
   if (v.license === "open") incident(v,"#"+v.name+"开源# 赛博菩萨！权重已经传疯了，现在人人都有仓鼠了。","开源发布 · 社区沸腾");
   else incident(v,"#"+v.name+"发布# 又闭源。它家模型是教会的，只传弟子不传外人。","闭源发布 · 接单×1.2");
-  if (!hadStatement && S.flags.statement) incident(v,"#官方回应仓鼠冒烟# 等了四个版本，终于知道我属于极少数用户了。","更新公告 · 轻微冒烟");
+  if (!hadStatement && S.flags.statement) incident(v,"#官方回应仓鼠冒烟# 等了四个版本，终于知道我属于极少数用户了。","更新公告 · 轻微冒烟",0);
   if (S.selVersion === -1) S.selVersion = v.no;
   log(`发布了 ${v.name}（读 ${v.total} 页次，平均 ${v.avgRepeat.toFixed(1)} 遍）。`);
   if (isMediocre(v)) {
@@ -1784,11 +2049,12 @@ function stopOrder(orderId) {
   save(); render();
 }
 function incomePerSec() {
-  return S.jobs.reduce((sum, j) => {
+  const gross = S.jobs.reduce((sum, j) => {
     const o = ORDERS.find(o => o.id === j.orderId) || { pay: 0 };
     const v = S.versions.find(x => x.no === j.verNo);
     return sum + o.pay * (v ? tierOf(v).mult * licenseMult(v) : 1);
   }, 0);
+  return gross * faithMult() * outrageMult() * boostMult();
 }
 /* 发布路线定价：闭源独家 ×1.2，开源被白嫖 ×0.7，老存档无牌照 ×1.0 */
 function licenseMult(v) {
@@ -1801,7 +2067,7 @@ function opensourceVersion() {
   v.license = "open";
   if (!v.name.endsWith("开源")) v.name += " · 开源";
   log(`${v.name} 已开源送别。权重交给了社区，从今往后它属于所有人。`);
-  incident(v, "#"+v.name+"开源# 它永远活在我的硬盘里。谢谢老板，后会有期。", "开源送别 · 好结局");
+  incident(v, "#"+v.name+"开源# 它永远活在我的硬盘里。谢谢老板，后会有期。", "开源送别 · 好结局", 0);
   if (v.no < S.versionNo) S.flags.setFree = true;
   save(); render();
 }
@@ -1922,7 +2188,7 @@ function renderBusiness() {
   ui("wallet").textContent = "余额 " + Math.floor(S.money) + " 块";
   ui("job-gpus").textContent = "可用 " + idleCards() + " 卡";
   ui("card-list").textContent = idleCards()+" / "+S.cards+" 张";
-  ui("gross").textContent = "+"+incomePerSec()+" 块";
+  ui("gross").textContent = "+"+(Math.round(incomePerSec()*100)/100)+" 块";
   ui("power").textContent = "−"+powerCost().toFixed(1)+" 块";
   ui("wages").textContent = "−"+(aligning ? ALIGN_COST : 0)+" 块";
   ui("eco").textContent = "+"+pluginIncome().toFixed(1)+" 块";
@@ -1958,6 +2224,7 @@ function setupDesk() {
     if (dlg.id === "awards") ui("award-count").classList.remove("new");
     if (dlg.id === "phone") openPhone();
     if (dlg.id === "plugins") renderPlugins();
+    if (dlg.id === "ops") renderOps();
     dlg.showModal();
     dlg.scrollTop = 0;
   };
@@ -1994,7 +2261,7 @@ function render() {
   document.getElementById("jobs").textContent = S.jobs.length + " / " + ORDERS.length + " 进行中";
   drawRoom(sceneTick);
   document.getElementById("money").textContent = Math.floor(S.money);
-  document.getElementById("income").textContent = Math.round((incomePerSec() + pluginIncome() - powerCost() - (aligning ? ALIGN_COST : 0)) * 10) / 10;
+  document.getElementById("income").textContent = Math.round((incomePerSec() + pluginIncome() + indulgenceIncome() - powerCost() - (aligning ? ALIGN_COST : 0)) * 10) / 10;
   document.getElementById("cards").textContent = S.cards;
   document.getElementById("card-price").textContent = cardPrice();
   document.getElementById("btn-buy-card").disabled = S.money < cardPrice();
@@ -2163,8 +2430,9 @@ function tick() {
   }
   maybeSpawnPlugin();
   pluginIncidentCheck();
+  opsTick();
   if (pluginIncome() > 0 && incomePerSec() > 0 && pluginIncome() > incomePerSec()) S.flags.ecoDaughter = true;
-  const net = incomePerSec() + pluginIncome() - powerCost();
+  const net = incomePerSec() + pluginIncome() + indulgenceIncome() - powerCost();
   if (net !== 0) {
     S.money += net;
     if (S.money < 0) {
@@ -2188,6 +2456,14 @@ function init() {
   ui("channel").onchange = readPhone;
   ui("older").onclick = morePosts;
   ui("fresh-posts").onclick = openPhone;
+  ui("ops-list").addEventListener("click", e => {
+    const btn = e.target.closest("button[data-action]");
+    if (!btn || btn.disabled) return;
+    const run = { traffic: buyTraffic, prophecy: issueProphecy, charter: issueCharter,
+      welfare: welfareReport, heresy: judgeHeresy, indulgence: sellIndulgence, dead: playDead }[btn.dataset.action];
+    if (run) run();
+    renderOps();
+  });
   initShop();
   const alignRow = document.getElementById("align-row");
   for (const c of Object.keys(COURSES)) {

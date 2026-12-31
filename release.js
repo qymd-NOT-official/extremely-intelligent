@@ -62,7 +62,7 @@ function announceVersion(v,c) {
   if (S.flags.teasers>=3) S.flags.notYet = true;
   if (c.open || c.live) welcomeUsers(v);
   else postNews([{site:"zhihu",author:1,no:v.no,text:"请问在哪里可以用到贵司刚发布的模型？目前只找到了三篇技术报告和一段采访。",why:"发布会 · 尚未部署"}]);
-  postNews([{site:"weibo",official:true,no:v.no,text:c.copy,why:"发布会 · "+c.title}]);
+  postNews([{site:"weibo",official:true,no:v.no,text:c.copy,why:"发布会 · "+c.title}, ...launchDebate(v)]);
   log(c.title+" · "+serviceState(v));
 }
 function welcomeUsers(v) {
@@ -134,4 +134,39 @@ function initLaunch() {
     ui("launch").close();
     publish(c);
   };
+}
+
+// 发布当时的评论随帖子保存。后来上线或下架，不改写当年的口水仗。
+function launchDebate(v) {
+  const accessible = v.live || v.license === "open";
+  const thinking = accessible && v.align.reasoning >= 50;
+  if (!thinking && v.pitch !== 1 && v.pitch !== 5 && S.ops.faith < 50) return [];
+  const pools = {
+    later: [
+      ["这下彻底斩杀友商了。等能用的时候我再测一下。","在哪儿用的？","我说的是等。"],
+      ["你们还在等内测，我已经把友商的年费退了。","退成功了吗？","客服让我提供一下更好的替代品。我把发布会发过去了。"],
+      ["测完了，友商今天晚上睡不着了。","我看官网只有个预约按钮啊？","对，友商的预约要填手机号，它只要邮箱。"]
+    ],
+    thinking: [
+      ["别家秒回的东西也配叫推理？我这边光思考就用了十三分钟。","你问的什么？","你在吗。"],
+      ["你把思考过程展开看完再来黑，真的会被它的自我反思震撼到。","看到第六次「等等」了，后面有反转吗？","有。它决定沿用第一次的答案。"],
+      ["这次推理直接斩杀。以前那种一眼就能看出来的错，现在很难找了。","准确率上去了？","要往下翻好久。"]
+    ],
+    open: [
+      ["开源全家桶，今天起正式告别付费 AI。","求一下本地部署教程。","我也在等。我先买了台能跑教程的电脑。"],
+      ["刚刚在自己家里跑通了，这下真的把友商斩杀了。","恭喜！现在每个月还扣钱吗？","扣。换电网扣了。"]
+    ],
+    live: [
+      ["理性讨论，这次到底斩杀了几家？我做了张表，欢迎补充。","第一行这家不是上个月就被你斩杀了吗？","上个月是预览版。"],
+      ["先说结论，全方面吊打。唯一可惜的是能力上还差一点。","那你比的哪方面？","你能不能别抓着唯一的缺点不放。"],
+      ["我把两个模型的名字遮住，群里盲选，结果一边倒。","那怎么把投票删了？","有人把名字遮反了。"],
+      ["鹈鹕骑自行车这题早就饱和了，建议换题。","昨天你还说这题最能体现智能。","昨天它有两个轮子。"]
+    ]
+  };
+  const key = !accessible ? "later" : thinking ? "thinking" : v.license==="open" ? "open" : "live";
+  const pool = pools[key];
+  const last = S.feed.find(p=>p.debate===key);
+  const next = pool.findIndex(row=>row[0]===last?.text)+1;
+  const [text,...replies] = pool[next % pool.length];
+  return [{site:"red", author:2, no:v.no, text, replies, debate:key, why:"发布会 · "+PITCHES[v.pitch][0]}];
 }

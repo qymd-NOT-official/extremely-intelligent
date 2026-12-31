@@ -280,3 +280,8 @@ button.gate{border:2px solid var(--ink);border-radius:7px;box-shadow:inset 0 3px
 .release-item p{margin:8px 0 0;background:#fff;padding:10px}
 .post.official{background:#fff2cf}
 @media(max-width:470px){.release-item:has(button) .hint,.release-item button{grid-column:1/-1;grid-row:auto}.choices label{min-width:100%}}
+
+.replies{margin:8px 0;color:#46344a}
+.replies summary{cursor:pointer;font-weight:bold;color:#705197;padding:3px 0}
+.replies div{margin-top:5px;padding:6px 9px;background:#f4ecfa;border-left:3px solid #c2a5e2;line-height:1.6}
+.replies b{color:#714780;margin-right:8px}

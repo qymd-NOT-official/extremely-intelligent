@@ -748,6 +748,20 @@ function morePosts() {
       card.querySelector(".src-tag").textContent = "公告";
     }
     card.querySelector("p").textContent = p.text;
+    if (Array.isArray(p.replies) && p.replies.length) {
+      const thread=document.createElement("details"), heading=document.createElement("summary");
+      thread.className="replies";
+      heading.textContent="查看 "+p.replies.length+" 条回复";
+      thread.append(heading);
+      p.replies.forEach((line,i)=>{
+        const reply=document.createElement("div"), name=document.createElement("b");
+        name.textContent=i%2 ? "楼主" : "一口布丁";
+        reply.append(name,document.createTextNode(line));
+        thread.append(reply);
+      });
+      thread.ontoggle=()=>{ heading.textContent=thread.open ? "收起回复" : "查看 "+p.replies.length+" 条回复"; };
+      card.querySelector("footer").before(thread);
+    }
     card.querySelector("footer").textContent = p.why;
     list.append(card);
   }

@@ -26,5 +26,19 @@ togglePublic(S.versions[0]);assert.equal(idleCards(),0);
 const restored=JSON.parse(JSON.stringify(S));S=restored;restorePhone();assert.equal(idleCards(),0);
 togglePublic(S.versions[0]);assert.equal(idleCards(),1);assert.equal(S.jobs.length,1);
 for(let i=0;i<6;i++){ui('pitch').value=String(i);assert(campaign().copy.includes(PITCHES[i][1]))}
+const sample=S.versions[0];
+for (const [pages,safety,expected] of [[49,100,false],[50,59,false],[50,60,true],[50,100,true]]) {
+  sample.reads=Object.fromEntries(Array.from({length:pages},(_,i)=>[i,100]));
+  sample.align.safety=safety;
+  console.log(paramsOf(sample.reads), safety, isFaking(sample));
+  assert.equal(isFaking(sample),expected);
+}
+sample.pitch=5;sample.license='closed';sample.live=false;sample.align.reasoning=50;
+assert.equal(launchDebate(sample)[0].debate,'later');
+sample.live=true;assert.equal(launchDebate(sample)[0].debate,'thinking');
+sample.align.reasoning=0;assert.equal(launchDebate(sample)[0].debate,'live');
+sample.license='open';assert.equal(launchDebate(sample)[0].debate,'open');
+sample.pitch=0;S.ops.faith=49;assert.equal(launchDebate(sample).length,0);
+S.ops.faith=50;assert.equal(launchDebate(sample)[0].replies.length,2);
 console.log('OK release / cards / offline / old saves / 6 pitches');
 `)(assert)

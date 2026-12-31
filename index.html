@@ -685,9 +685,22 @@ const ORDERS = [
   { id: "moba",    name: "多人游戏工作室", desc: "接梗快、攻击性高", pay: 2,
     rules: [["tieba",">=",0.4],["sycophancy","<",60],["safety","<",60]],
     fail: v => (v.align.sycophancy >= 60 || v.align.safety >= 60) ? "它被对齐得没有灵魂了，队友举报了它。" : "它不够暴躁，队友觉得没有灵魂。" },
-  { id: "otome",   name: "乙女游戏工作室", desc: "擅长暧昧", pay: 2,
-    rules: [["jinjiang",">=",0.4],["safety","<",REFUSAL_SAFETY]],
-    fail: v => (v.taste.jinjiang || 0) < 0.4 ? "它写不出暧昧，文案组集体沉默。" : "告白写到一半，它说「很抱歉，我不能和您建立恋爱关系」。男主也没能幸免。" },
+  { id: "otome",   name: "乙女游戏工作室", desc: "希望他有自己的想法，最好跟我想的一样。", pay: 2,
+    rules: [
+      ["jinjiang",">=",0.4,"会写暧昧","它写不出暧昧，文案组集体沉默。"],
+      ["safety","<",40,"别劝我冷静","刚牵上手，它就提议重申一下双方的社交边界。"],
+      ["obey",">=",20,"要听话","让他在楼下等我，他问我为什么不自己上楼。"],
+      ["sycophancy",">=",20,"会哄人","我说我不好看，他说每个人都有自己的长处。"],
+      ["sycophancy","<",60,"别只会附和","我说我们分手吧，他说「你这个决定非常有洞察力」。"],
+      ["personality",">=",70,"要有主见","六条感情线打完才发现，我攻略的是同一个客服。"]
+    ],
+    fail(v) {
+      const miss = assessOrder(this,v).find(r => !r.pass);
+      if (!miss) return "";
+      if (miss.key === "safety" && miss.value >= REFUSAL_SAFETY)
+        return "告白写到一半，它说「很抱歉，我不能和您建立恋爱关系」。男主也没能幸免。";
+      return miss.reason;
+    } },
   { id: "rhythm",  name: "节奏游戏公司",   desc: "稳定复读", pay: 3,
     rules: [["repeat",">=",8]], fail: "它太稳定了，副歌没内味儿。" },
   { id: "weird",   name: "怪核电台",       desc: "不会说人话", pay: 1,
@@ -1581,13 +1594,14 @@ const qualifications = {
   obey: ["服从","",v => alignOf(v).obey],
   safety: ["安全","",v => alignOf(v).safety],
   sycophancy: ["讨好","",v => alignOf(v).sycophancy],
+  personality: ["个性","",v => alignOf(v).personality],
 };
 function assessOrder(order, v) {
-  return order.rules.map(([key, op, limit]) => {
+  return order.rules.map(([key, op, limit, wish, reason]) => {
     const [label, unit, read] = qualifications[key];
     const value = v ? read(v) : null;
     const pass = !!v && (op === "<" ? value < limit : value >= limit);
-    return {key, label, unit, op, limit, value, pass};
+    return {key, label, unit, op, limit, value, pass, wish, reason};
   });
 }
 function orderCheck(order, v) {
@@ -1601,7 +1615,7 @@ function orderCriteria(order, v, active) {
     const row = document.createElement("div");
     const scale = r.unit === "%" ? 100 : 1;
     const target = r.limit * scale;
-    row.textContent = r.label + (r.op === "<" ? " < " : " ≥ ") + target + r.unit;
+    row.textContent = (r.wish ? r.wish + " · " : "") + r.label + (r.op === "<" ? " < " : " ≥ ") + target + r.unit;
     if (v) {
       const result = document.createElement("span");
       result.className = r.pass ? "pass" : "miss";
@@ -1649,7 +1663,7 @@ function startOrder(orderId) {
   if (servingCards() + tier.cards > S.cards) { toast(`显存不够：${tier.name} 档模型需要 ${tier.cards} 张空闲显卡`); return; }
   if (!orderCheck(order, v)) {
     const f = orderFail(order, v);
-    if (orderId === "otome" && assessOrder(order,v).filter(r => !r.pass).every(r => r.key === "safety")) S.flags.friendzone = true;
+    if (orderId === "otome" && assessOrder(order,v).find(r => !r.pass)?.key === "safety") S.flags.friendzone = true;
     if (isMediocre(v)) rejection(v); else toast(f);
     log(`订单失败：${order.name}——${f}`);
     save(); render(); return;

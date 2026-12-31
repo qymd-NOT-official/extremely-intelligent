@@ -22,9 +22,7 @@
   </div>
   <div class="files">
     <button id="manual" data-open="handbook" title="新手手册" aria-label="新手手册"><i data-icon="book"></i><span>手册</span></button>
-    <button id="btn-export" title="导出存档" aria-label="导出存档"><i data-icon="disk"></i><span>导出</span></button>
-    <button id="btn-import" title="导入存档" aria-label="导入存档"><i data-icon="folder"></i><span>导入</span></button>
-    <input type="file" id="import-file" accept=".json" hidden>
+    <button data-open="saves" aria-label="存档"><i data-icon="disk"></i><span>存档</span></button>
   </div>
 </header>
 <nav aria-label="公司菜单">
@@ -41,6 +39,25 @@
   <button id="next"></button>
   <button id="skip" title="收起指引，随时从手册恢复" aria-label="收起新手指引">×</button>
 </aside>
+<dialog id="saves" aria-labelledby="save-title">
+  <h2 id="save-title"><i data-icon="disk"></i>存档管理<button data-close aria-label="关闭存档管理">×</button></h2>
+  <div class="pad">
+    <b id="save-summary"></b>
+    <p class="hint">进度自动保存在当前浏览器。想留住这家公司，先导出备份，确认文件已下载。</p>
+    <div class="row">
+    <button id="btn-export" title="导出存档" aria-label="导出存档"><i data-icon="disk"></i><span>导出</span></button>
+    <button id="btn-import" title="导入存档" aria-label="导入存档"><i data-icon="folder"></i><span>导入</span></button>
+    <input type="file" id="import-file" accept=".json" hidden>
+    </div>
+    <details id="restart">
+      <summary>删除存档，重新开局</summary>
+      <p>将清空本局的余额、仓鼠版本、合同、成就和所有经营记录，从 0 块钱重新开始新手教程。已导出的文件不受影响。</p>
+      <label><input id="erase-ok" type="checkbox" autocomplete="off">我知道删除后无法撤销</label>
+      <div class="row"><button id="keep-save">取消</button><button id="erase-save" disabled>确认删除并重开</button></div>
+      <div id="erase-error" role="alert"></div>
+    </details>
+  </div>
+</dialog>
 <dialog id="handbook" aria-labelledby="manual-title">
   <h2 id="manual-title"><i data-icon="book"></i>创始人入职手册<button data-close aria-label="关闭手册">×</button></h2>
   <div class="pad">
@@ -1409,14 +1426,31 @@ function noteBlowout(parts) {
   save();
   renderLog();
 }
+// 新开局用一次写入替换旧档。其他标签页即使还在结算，也不能把上一局写回来。
+let runId = 0, lastWritten = null;
+function currentRun() {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (raw && raw === lastWritten) return runId;
+  return raw ? JSON.parse(raw).runId || 0 : 0;
+}
+function restartGame() {
+  if (currentRun() !== runId) return false;
+  localStorage.setItem(SAVE_KEY, JSON.stringify({...freshState(),runId:runId+1}));
+  return true;
+}
 function save() {
   syncMedals();
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+  try {
+    if (currentRun() !== runId) return;
+    const data=JSON.stringify({...S,runId});
+    localStorage.setItem(SAVE_KEY,data);
+    lastWritten=data;
+  } catch (e) {}
 }
 function load() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) { S = Object.assign(freshState(), JSON.parse(raw)); return; }
+    if (raw) { S = Object.assign(freshState(), JSON.parse(raw)); runId = S.runId || 0; return; }
   } catch (e) {}
   S = freshState();
 }
@@ -2366,6 +2400,7 @@ function setupDesk() {
   };
   for (const b of document.querySelectorAll("[data-open]")) b.onclick = () => {
     const dlg = ui(b.dataset.open);
+    if (dlg.id === "saves") ui("save-summary").textContent=S.modelName+" · 已发布 "+S.versions.length+" 版 · 敲键盘 "+S.totalClicks+" 次";
     if (dlg.id === "awards") ui("award-count").classList.remove("new");
     if (dlg.id === "phone") openPhone();
     if (dlg.id === "fleet") { delete ui("fleet-list").dataset.state; renderFleet(); }
@@ -2535,6 +2570,30 @@ function renderOrders() {
 }
 
 /* ================= 存档导入导出 ================= */
+function resetConsent() {
+  ui("erase-ok").checked=false;
+  ui("erase-save").disabled=true;
+  ui("erase-error").textContent="";
+}
+function initSaves() {
+  const clear=()=>{ui("restart").open=false;resetConsent();};
+  ui("saves").onclose=clear;
+  ui("restart").ontoggle=resetConsent;
+  ui("keep-save").onclick=clear;
+  ui("erase-ok").onchange=()=>{ui("erase-save").disabled=!ui("erase-ok").checked;};
+  ui("erase-save").onclick=()=>{
+    if (!ui("restart").open || !ui("erase-ok").checked) return;
+    try {
+      if (restartGame()) return location.reload();
+      ui("erase-error").textContent="其他页面已重开，请刷新后查看。";
+    } catch {
+      ui("erase-error").textContent="无法写入新存档，本次未重开。请先导出备份。";
+    }
+  };
+  window.addEventListener("storage",e=>{
+    if (e.key===SAVE_KEY && e.newValue && currentRun()!==runId) location.reload();
+  });
+}
 function exportSave() {
   const blob = new Blob([JSON.stringify(S, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
@@ -2549,7 +2608,8 @@ function importSave(file) {
     try {
       const data = JSON.parse(rd.result);
       if (typeof data.money !== "number" || !data.corpus) throw new Error("bad save");
-      S = Object.assign(freshState(), data);
+      S = Object.assign(freshState(), data, {runId});
+      ui("saves").close();
       restorePhone();
       restoreMedals();
       training = null; aligning = null; lastAsk = null; previousSeed = null;
@@ -2678,6 +2738,7 @@ function init() {
 
   setupDesk();
   initGuide();
+  initSaves();
   document.getElementById("btn-buy-card").addEventListener("click", buyCard);
   document.getElementById("btn-train").addEventListener("click", () => {
     if (training) {

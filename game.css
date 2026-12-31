@@ -346,3 +346,15 @@ button.gate{border:2px solid var(--ink);border-radius:7px;box-shadow:inset 0 3px
  .files span{display:none}
 }
 @media(max-width:370px){.files{gap:5px}.files i{width:18px}header{padding:7px;gap:4px}h1 i{width:27px}h1{gap:4px}}
+
+#saves{--bar:#a9ddff}
+#saves .row button{flex:1}
+#save-summary{overflow-wrap:anywhere}
+#restart{border-top:2px dashed var(--line);padding-top:14px;margin-top:20px;font-size:14px}
+#restart summary,#erase-error{color:#a13437;font-weight:bold}
+#restart label{display:flex;align-items:center;gap:6px;cursor:pointer}
+#erase-ok{width:18px;height:18px;accent-color:#a13437}
+#restart .row{margin:14px 0 5px}
+#erase-save:enabled{background:#a13437;color:white}
+.files span{display:inline}
+@media(max-width:470px){.files i{display:none}.files button{padding:5px 8px;font-size:13px}}

@@ -1,7 +1,7 @@
 // 在仓库根目录运行 node tests/release.cjs。隔离游戏状态，不读写浏览器存档。
 const assert=require('assert'),fs=require('fs'),s=fs.readFileSync('index.html','utf8');
 new Function("assert",fs.readFileSync("guide.js","utf8")+fs.readFileSync('benchmark.js','utf8')+fs.readFileSync('release.js','utf8')+fs.readFileSync('desk.js','utf8')+s.slice(s.indexOf('const SOURCES ='),s.lastIndexOf('init();'))+`
-const nodes={},document={getElementById(id){return nodes[id]??={dataset:{},classList:{toggle(){}},firstElementChild:{style:{}},showModal(){}}},querySelectorAll(){return []}},icon=()=>"",localStorage={setItem(){}},confirm=()=>true;
+const nodes={},document={getElementById(id){return nodes[id]??={dataset:{},classList:{toggle(){}},firstElementChild:{style:{}},showModal(){}}},querySelectorAll(){return []}},icon=()=>"",storage=new Map(),localStorage={setItem(k,v){storage.set(k,v)},getItem(k){return storage.get(k)??null}},confirm=()=>true;
 render=()=>{};renderCompany=()=>{};toast=()=>{};alignTick=()=>{};
 S=freshState();restorePhone();restoreMedals();S.cards=2;S.money=100;S.reads={1:30};S.corpus={1:{source:'tieba',quality:'loose'}};
 ui('pitch').value='1';ui('publish-license').value='closed';ui('service').value='later';
@@ -73,5 +73,19 @@ togglePublic(S.versions[0]);assert.equal(nextLesson()[3],'版本管理');
 togglePublic(S.versions[0]);startOrder("moba");assert.equal(nextLesson()[0],6);
 console.log("OK first job / books first / no spare cards");
 console.log('OK benchmarks / trial / announcement / gap');
+storage.set('other','untouched');
+S.money=120;S.guide=false;save();
+const oldData=storage.get(SAVE_KEY);
+localStorage.setItem=()=>{throw Error('storage blocked')};
+assert.throws(()=>restartGame(),/blocked/);
+assert.equal(storage.get(SAVE_KEY),oldData);
+localStorage.setItem=(k,v)=>storage.set(k,v);
+assert(restartGame());
+save();assert(!restartGame()); // 旧标签页不得写回或再次删除
+load();assert.equal(S.money,0);assert.equal(S.versions.length,0);
+assert.equal(S.named,false);assert.equal(S.jobs.length,0);assert(!S.flags.firstOrder);
+assert.equal(storage.get('other'),'untouched');
+S.money=2;save();load();assert.equal(S.money,2);
+console.log('OK restart / stale tab / blocked storage / new save');
 console.log('OK release / cards / offline / old saves / 6 pitches');
 `)(assert)

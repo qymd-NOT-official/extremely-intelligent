@@ -74,10 +74,6 @@ h3{font-size:15px;margin:13px 0 4px}
 #btn-train{flex:1}
 #btn-train:enabled{background:var(--mint)}
 .lab .row button{height:41px;font-size:15px}
-.versionbar{border-top:1px dashed var(--line);padding-top:10px;margin-top:15px;flex-wrap:wrap}
-#versions{display:flex;gap:5px;flex-wrap:wrap;max-height:90px;overflow:auto}
-.ver-pill{font-size:13px;padding:2px 8px;min-height:0;box-shadow:none;border-width:1px;border-radius:4px}
-.ver-pill.sel{background:var(--ink);color:var(--paper)}
 .taste .row{margin-top:0}
 select{min-width:0;flex:1;background:#fffef6}
 #answer-box,.answer{border:2px solid #938279;background:white;padding:10px;border-radius:6px;overflow-wrap:anywhere;min-height:64px;line-height:1.9}
@@ -99,8 +95,8 @@ summary{cursor:pointer;font-weight:bold;margin-top:9px}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;padding:10px 20px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
 footer{text-align:center;color:#534858;font-size:13px;padding-top:22px}
 @media(max-width:1100px){body{padding:14px}main{gap:13px}.pad{padding:11px}.meters{gap:14px}.meters span{display:none}.buy button{padding:5px}.order{grid-template-columns:30px 1fr}.order i{width:30px}}
-@media(max-width:1010px){main{grid-template-columns:minmax(282px,1fr) minmax(348px,1.45fr)}.right{grid-column:1/-1;display:grid;grid-template-columns:1.4fr 1fr;align-items:start}.files span{display:none}.files button{padding:5px}.meters b{font-size:18px}}
-@media(max-width:710px){header{flex-wrap:wrap;padding:8px 12px}h1 i{width:36px}.files span{display:inline}.meters{order:3;width:100%;justify-content:space-between;gap:2px;font-size:12px;flex-wrap:wrap}.meters>div{gap:4px}.meters i{width:20px}main{display:flex;flex-direction:column;gap:15px;margin-top:15px}main>div,.right{display:contents}.lab{order:-2}.work{order:-3}.work .pad{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}.work h2,.work .center,.hardware i{display:none}.hardware{padding:0;border:none;display:block}.hardware>div{display:none}#btn-buy-card{width:100%;height:48px;padding:4px;gap:4px}#card-list{grid-column:1/-1;margin:0}#keyboard{padding:5px;font-size:16px;height:48px;gap:4px}#keyboard i{width:30px}#keyboard small{font-size:11px}.shop{order:-1}.row{flex-wrap:wrap}.taste select{flex-basis:100%}.lab .row button{font-size:14px}.identity{font-size:17px}.pad{padding:12px}.buy button{padding:5px 8px}.order i{width:32px}.log{max-height:145px}}
+@media(max-width:1010px){.files span{display:none}.files button{padding:5px}.meters b{font-size:18px}}
+@media(max-width:710px){header{flex-wrap:wrap;padding:8px 12px}h1 i{width:36px}.files span{display:inline}.meters{order:3;width:100%;justify-content:space-between;gap:2px;font-size:12px;flex-wrap:wrap}.meters>div{gap:4px}.meters i{width:20px}main{display:flex;flex-direction:column;gap:15px;margin-top:15px}main>div,.right{display:contents}.row{flex-wrap:wrap}.taste select{flex-basis:100%}.lab .row button{font-size:14px}.identity{font-size:17px}.pad{padding:12px}.buy button{padding:5px 8px}.order i{width:32px}.log{max-height:145px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.pop{display:none}}
 @media(max-width:370px){.files span{display:none}.buy button{padding:4px}#keyboard i{display:none}}
 .shelves{display:flex;gap:6px;margin-bottom:13px}
@@ -121,6 +117,72 @@ footer{text-align:center;color:#534858;font-size:13px;padding-top:22px}
 
 .src-tag{white-space:nowrap}.shop-item .name{flex:1 0 68px}.shop-item .name>span{font-size:12px}.shop-item .name:has(+ .buy [data-src="stack"]){flex-basis:87px}.shop-item .name>span{min-width:0}.buy{margin-left:auto}
 
+
+/* 工位、档案和营业窗口 */
+main{grid-template-columns:minmax(252px,1fr) minmax(403px,1.82fr) minmax(252px,1fr);gap:16px;margin-top:16px}
+main>div{gap:15px}
+.profile{--bar:#adcfff}.courses{--bar:#ffcbc0}.ledger{--bar:#b7e2cb}
+#versions,#hire{display:block;width:100%;margin:5px 0 12px;font-weight:bold}
+.facts{display:grid;grid-template-columns:1fr 1fr;border:1px solid #d3bfa2;background:#fff4d4;border-radius:6px;padding:9px;gap:8px;margin-bottom:14px;color:var(--dim);font-size:12px}
+.facts b{display:block;color:var(--ink);font-size:16px}
+.stat{display:grid;grid-template-columns:auto 1fr 28px;align-items:center;gap:8px;font-weight:bold;font-size:14px;margin:7px 0}
+.stat b{text-align:right;font:700 15px monospace}
+.track,#flavors{height:13px;border:1.5px solid var(--ink);border-radius:3px;overflow:hidden;background:#e7dfd2;display:flex}
+.track span{background:var(--fill);width:var(--stat);box-shadow:inset 0 2px #fff7}
+.track{position:relative}
+.track:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#392e395c calc(10% - 1px) 10%)}
+#flavors{margin:6px 0}#model-taste{overflow-wrap:anywhere}
+#align-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}
+#align-row button{padding:6px 2px}#align-row button:enabled{background:#ffe2cf}
+.scene{position:relative}
+#pet,#pet:enabled:hover,#pet:enabled:active{position:absolute;top:14%;height:76%;left:28%;width:32%;background:transparent;box-shadow:none;border:0;transform:none}
+#pet .pop{top:20%}
+#keyboard{padding:7px;font-size:17px}#keyboard i{width:35px}
+.center{margin:7px 0}.identity{margin-bottom:8px}
+#train-babble{max-height:5.5em;overflow:auto;overflow-wrap:anywhere}
+.lab .row{margin-bottom:2px}
+button.gate{width:100%;border:3px solid;border-radius:10px;min-height:80px;box-shadow:inset 0 4px #fff7,inset 0 -5px #392e3925,4px 4px #544353;background:#a9ddff;text-align:left;padding:12px 15px;gap:13px;font-size:19px;white-space:normal}
+.gate i{width:42px}.gate small{display:block;font-size:13px;font-weight:500}
+.gate:after{content:"▶";margin-left:auto;font-size:15px}
+.gate[data-open=board]{background:#ffb9a2}
+.ledger .line{margin:0 0 6px}.ledger .line:last-of-type{margin-bottom:0}
+#gross{color:var(--good)}#contracts:not(:empty){border-top:1px dashed #aa947d;margin-top:10px;padding-top:9px;font-size:13px;overflow-wrap:anywhere}
+.log{max-height:290px}
+dialog{padding:0;width:min(460px,94vw);max-width:none;max-height:90dvh;color:var(--ink);background:var(--paper);border:3px solid;border-radius:10px;box-shadow:5px 5px #47364c;overscroll-behavior:contain}
+body:has(dialog[open]){overflow:hidden}
+dialog::backdrop{background:#271b3894}
+dialog h2{position:sticky;top:0;z-index:1}
+dialog h2 button{min-height:26px;width:27px;padding:0;font-size:19px;line-height:1.1}
+dialog .pad{padding-bottom:19px}
+.shop .hardware{border:0;padding-top:0}
+.shop h3{margin:16px 0 9px}
+#board{width:min(538px,94vw)}
+#letter{--bar:#ffc97b}
+.letter-paper{padding:18px 24px;line-height:1.8;background:repeating-linear-gradient(#fffcf0 0 26px,#f0e6d4 26px 27px);overflow-wrap:anywhere}
+.letter-paper p:first-of-type{margin-top:6px}
+.letter-paper strong{font-size:21px;color:#ac342a}
+.seal{float:right;border:4px double currentColor;color:#ba392d;font-weight:bold;padding:1px 10px;transform:rotate(10deg);font-size:20px;margin:4px 0 10px 10px}
+.letter-paper .row{justify-content:flex-end;margin:16px 0 3px}
+@media(max-width:1010px){
+ main{grid-template-columns:minmax(240px,1fr) minmax(358px,1.65fr)}
+ .right{grid-template-columns:1fr 1fr;gap:14px}
+ main>div{display:contents}
+ .middle .lab{grid-column:2;grid-row:1/3}.profile{grid-row:1/3}
+ .taste{grid-column:2;grid-row:3/6}.courses{grid-row:3}
+ .ledger,.journal{grid-column:1/-1}
+ main{align-items:start}
+}
+@media(max-width:710px){
+ main{display:flex;align-items:stretch}
+ .lab{order:-5}.gate{order:-4}.taste{order:-3}
+ button.gate{min-height:54px;padding:7px 12px;font-size:16px}.gate i{width:31px}
+ .gate small{display:inline;margin-left:12px}
+ .lab .row{flex-wrap:wrap}.lab .row button{font-size:14px;padding:5px}
+ .lab #keyboard{width:100%;height:auto}
+ .identity small{font-size:12px}
+ .shop .hardware{display:flex}.shop .hardware>div{display:block}
+ .shop #btn-buy-card{width:auto;height:auto;padding:7px}
+}
 </style>
 </head>
 <body>
@@ -139,42 +201,39 @@ footer{text-align:center;color:#534858;font-size:13px;padding-top:22px}
 </header>
 <main>
   <div class="left">
-    <section class="work">
-      <h2><i data-icon="bolt"></i>打工位</h2>
+    <section class="profile">
+      <h2><i data-icon="face"></i>模型档案<small id="grade"></small></h2>
       <div class="pad">
-        <button id="keyboard" class="primary"><i data-icon="keyboard"></i>敲键盘 <small>+1 块</small></button>
-        <div class="hint center">点击或聚焦后按键，每次赚 1 块</div>
-        <div class="hardware"><i data-icon="gpu"></i><div><b>二手显卡</b><div class="hint">每张每 6 秒读 1 页</div></div>
-        <button id="btn-buy-card" aria-label="买一张二手显卡">买显卡 <strong id="card-price">20</strong> 块</button></div>
-        <div id="card-list" class="hint"></div>
+        <label for="versions" class="hint">试吃 / 接单版本</label>
+        <select id="versions"></select>
+        <div class="facts">
+          <span>参数规模<b id="model-params"></b></span><span>语言能力<b id="stage"></b></span>
+          <span>读过新页<b id="learned"></b></span><span>平均阅读<b id="model-avg"></b></span>
+        </div>
+        <div id="align-stats"></div>
+        <h3>语料口味</h3><div id="flavors"></div>
+        <div class="hint" id="model-taste"></div>
       </div>
     </section>
-    <section class="shop">
-      <h2><i data-icon="book"></i>语料店<small>10 页 / 包</small></h2>
-      <div class="pad">
-        <div class="shelves" id="shelves"></div>
-        <div id="corpus-shop"></div>
-        <div class="hint info">散装约有 4 页重复，精选全是新页。</div>
-        <h3>库存语料</h3><div id="corpus-inv" class="hint"></div>
-      </div>
+    <section class="courses"><h2><i data-icon="graph"></i>对齐台<small>仅训练当前仓鼠</small></h2>
+      <div class="pad"><div id="align-row"></div><div id="align-status" class="hint"></div></div>
     </section>
   </div>
   <div class="middle">
     <section class="lab">
       <h2><i data-icon="flask"></i>仓鼠实验室<small id="activity" aria-live="polite"></small></h2>
-      <canvas id="room" width="200" height="84" role="img" aria-label="戴耳机的金色仓鼠坐在窗边的电脑前"></canvas>
+      <div class="scene">
+        <canvas id="room" width="200" height="84" role="img" aria-label="戴耳机的金色仓鼠坐在窗边的电脑前"></canvas>
+        <button id="pet" aria-label="点仓鼠赚 1 块" title="点我打工！"></button>
+      </div>
       <div class="pad">
-        <div class="identity"><b id="model-name"></b><button id="btn-rename">改名</button><small>参数规模 <strong id="model-params">0M</strong></small></div>
-        <div class="line"><span>语料口味</span><b id="model-taste"></b></div>
-        <div class="line"><span>平均阅读</span><b><span id="model-avg"></span> 遍</b></div>
+        <div class="identity"><b id="model-name"></b><button id="btn-rename">改名</button><small id="live-stats"></small></div>
+        <button id="keyboard" class="primary"><i data-icon="keyboard"></i>敲键盘 <small>+1 块</small></button>
+        <div class="hint center">点仓鼠，或在页面空白处按字母、数字、空格</div>
         <div id="train-progress"><div></div></div>
         <div id="train-status" class="hint"></div>
-        <div id="train-babble" class="hint" style="min-height:1.4em"></div>
+        <div id="train-babble" class="hint"></div>
         <div class="row"><button id="btn-train" class="primary">▶ 开始训练</button><button id="btn-publish">发布新版本</button></div>
-        <div class="line"><span>对齐</span><b id="align-stats"></b></div>
-        <div class="row" id="align-row"></div>
-        <div id="align-status" class="hint"></div>
-        <div class="versionbar"><span>试吃 / 接单</span><div id="versions"></div></div>
       </div>
     </section>
     <section class="taste">
@@ -193,10 +252,47 @@ footer{text-align:center;color:#534858;font-size:13px;padding-top:22px}
     </section>
   </div>
   <div class="right">
-    <section class="board"><h2><i data-icon="clip"></i>订单大厅<small id="jobs"></small></h2><div class="pad" id="orders"></div></section>
+    <button class="gate" data-open="shop"><i data-icon="store"></i><span>商店<small id="stock"></small></span></button>
+    <button class="gate" data-open="board"><i data-icon="clip"></i><span>订单大厅<small id="jobs"></small></span></button>
+    <section class="ledger"><h2><i data-icon="gpu"></i>机房账本<small>每秒</small></h2>
+      <div class="pad">
+        <div class="line"><span>可用显卡</span><b id="card-list"></b></div>
+        <div class="line"><span>合同收入</span><b id="gross"></b></div>
+        <div class="line"><span>接单电费</span><b id="power"></b></div>
+        <div class="line"><span>标注员人件费</span><b id="wages"></b></div>
+        <div id="contracts"></div>
+      </div>
+    </section>
     <section class="journal"><h2><i data-icon="terminal"></i>训练记录</h2><div class="log" id="log"></div></section>
   </div>
 </main>
+<dialog id="shop" class="shop" aria-labelledby="shop-name">
+  <h2 id="shop-name"><i data-icon="store"></i>商店<small id="wallet"></small><button data-close aria-label="关闭商店">×</button></h2>
+  <div class="pad">
+        <div class="hardware"><i data-icon="gpu"></i><div><b>二手显卡</b><div class="hint">每张每 6 秒读 1 页</div></div>
+        <button id="btn-buy-card" aria-label="买一张二手显卡">买显卡 <strong id="card-price">20</strong> 块</button></div>
+    <h3>语料店 · 10 页 / 包</h3>
+        <div class="shelves" id="shelves"></div>
+        <div id="corpus-shop"></div>
+        <div class="hint info">散装约有 4 页重复，精选全是新页。</div>
+        <h3>库存语料</h3><div id="corpus-inv" class="hint"></div>
+  </div>
+</dialog>
+<dialog id="board" class="board" aria-labelledby="board-name">
+  <h2 id="board-name"><i data-icon="clip"></i>订单大厅<small id="job-gpus"></small><button data-close aria-label="关闭订单大厅">×</button></h2>
+  <div class="pad"><label for="hire">派出版本</label> <select id="hire"></select><div id="orders"></div></div>
+</dialog>
+<dialog id="letter" aria-labelledby="mail-title">
+  <h2 id="mail-title"><i data-icon="mail"></i>面试结果通知<small>人力资源部</small><button data-close aria-label="关闭通知">×</button></h2>
+  <div class="letter-paper">
+    <div class="seal">未录用</div>
+    <p>亲爱的 <b id="candidate"></b>：</p>
+    <p>恭喜您，您的各项成绩均为 <strong>60 分</strong>，全部达到行业及格标准。</p>
+    <p>很遗憾，我们目前只招聘至少有一项特长的仓鼠。您的简历已进入人才库。</p>
+    <p>祝您前程似锦！</p><div class="hint">此邮件由系统自动发送，请勿回复。</div>
+    <div class="row"><button data-close>知道了</button><button id="back-to-lab" class="primary">回实验室</button></div>
+  </div>
+</dialog>
 <footer>你买了八张显卡。你只有一本书。</footer>
 <div id="toast" role="status"></div>
 <script>
@@ -204,6 +300,8 @@ footer{text-align:center;color:#534858;font-size:13px;padding-top:22px}
 /* 原生像素图标。图案用同一套调色板，商店刷新时复用。 */
 const colors={x:'#392e39',w:'#fffcec',y:'#ffd062',o:'#e99046',p:'#ff969b',r:'#dd5b67',g:'#62bd8c',m:'#b2f6b3',b:'#69a3dc',c:'#aaebfa',v:'#af90df',a:'#998690',s:'#d8c7b6'};
 const patterns={
+ store:['..xxxxxxxxxx..','..xrrwwrrwwx..','.xrrwwrrwwrrx.','.xppwwppwwppx.','xrrwwrrwwrrwwx','xrrwwrrwwrrwwx','.xxxxxxxxxxxx.','..xyyyyyyyyx..','..xcccxxwwyx..','..xcwcxxywyx..','..xcccxxwwyx..','..xyyyyxwwyx..','.xxxxxxxxxxxx.'],
+ mail:['xxxxxxxxxxxxx','xwxxxxxxxxxwx','xwxwwwwwwwxwx','xwwxwwwwwxwwx','xwwwxwwwxwwwx','xwwwwxxxwwwwx','xwwwxwwwxwwwx','xwwxwwwwwxwwx','xxxxxxxxxxxxx'],
  face:['..xxx......xxx..','.xyyyxxxxxxoyyx.','.xypyyyyyyyypox.','.xyyyyywwyyyyox.','..xyyywwwwyyyx..','.xyywwwwwwwwyox.','xywwxxwwwwxxwwox','xywwxxwwwwxxwwox','xwppwwwxxwwwppwx','xwwwwwxwwxwwwwwx','.xswwwwwwwwwwsx.','..xxssssssssxx..','....xxxxxxxx....'],
  coin:['...xxxxxx...','..xyyyyyyx..','.xywwyyyoyx.','xywyooyyyoyx','xyyyxxxyyoyx','xyyyyxwyyoyx','xyyyyxwyyoyx','xyyyxxxyooyx','xoyyyyyyyoyx','.xoooooooox.','..xoooooox..','...xxxxxx...'],
  graph:['........xxxx','.......xmmmx','........xmgx','...xx..xggxx','..xmmxxggx..','.xmgggggx...','xggxxggx..xx','xgx..xx..xmx','xx....xx.xgx','...xx.xmxxgx','xx.xgxxgxxgx','xxxxxxxxxxxx'],
@@ -335,7 +433,8 @@ function drawRoom(t){
  for(let j=0;j<2;j++)for(let k=0;k<10;k++)rect(78+4*k+j,65+j*3,3,2,k==9?'#ff9062':cream)
  rect(89,71,16,1,cream);
  for(const x of [75,100]){
-   const y=57+(work&&((x===75)?up:1-up)?3:0);
+   const tap = !calm.matches && performance.now() < pawUntil;
+   const y=57+(tap ? (x === (S.totalClicks%2 ? 75 : 100) ? 5 : -1) : work&&((x===75)?up:1-up)?3:0);
    oval(x,y,13,10,ink);oval(x+1,y+1,11,8,cream);rect(x+4,y+6,1,2,'#e28f72');rect(x+7,y+6,1,2,'#e28f72')
  }
  // 显示器
@@ -354,7 +453,7 @@ function drawRoom(t){
  for(let j=0;j<3;j++)rect(6+((t+j)%3),41-j*4-up,2,3,cream)
  star(45,33+up,cream);star(122,10-up,'#fffed6');
 }
-let sceneTick=0;
+let sceneTick=0, pawUntil=0;
 setInterval(()=>{if(!document.hidden&&!calm.matches)drawRoom(++sceneTick)},165);
 /* ================= 词块数据 ================= */
 const SOURCES = {
@@ -632,8 +731,8 @@ function snapshotFeatures(reads) {
 }
 
 /* ================= 赚钱 ================= */
-function clickKeyboard() {
-  const key = document.getElementById("keyboard");
+function clickKeyboard(key) {
+  pawUntil = performance.now() + 135;
   if (!calm.matches && key.childElementCount < 12) {
     const pop = document.createElement("span");
     pop.className = "pop";
@@ -645,8 +744,8 @@ function clickKeyboard() {
   }
   S.money += 1;
   S.totalClicks += 1;
-  if (S.totalClicks === 25) toast("攒够开训的钱了，去配点装备吧");
-  render();
+  if (S.totalClicks === 25) toast("攒够开训的钱了，去商店配点装备吧");
+  save(); render();
 }
 
 /* ================= 商店 ================= */
@@ -802,7 +901,10 @@ function publish() {
   v.name += " · " + tierOf(v).name;
   if (S.selVersion === -1) S.selVersion = v.no;
   log(`发布了 ${v.name}（读 ${v.total} 页次，平均 ${v.avgRepeat.toFixed(1)} 遍）。`);
-  if (isMediocre(v)) log("评测报告：门门 60 分，没有任何一家公司愿意要它。");
+  if (isMediocre(v)) {
+    log("评测报告：门门 60 分，没有任何一家公司愿意要它。");
+    rejection(v);
+  }
   save(); render();
 }
 
@@ -1079,7 +1181,7 @@ function askModel(again) {
   badge.textContent = r.recipe ? "✦ 隐藏配方 · " + r.recipe : "";
   document.getElementById("answer-box").innerHTML = renderParts(r.parts);
   const vname = verNo === -1 ? "当前仓鼠（未发布）" : (S.versions.find(v => v.no === verNo) || {}).name;
-  const stage = r.learned < 6 ? "乱码期" : r.learned < 15 ? "蹦字期" : r.learned < 30 ? "学语期" : r.learned < 50 ? "结巴期" : null;
+  const stage = languageStage(r.learned);
   document.getElementById("answer-meta").textContent =
     `${vname} · 平均 ${r.avg.toFixed(1)} 遍${stage ? " · " + stage : ""} · ${qid === "other" ? "没听懂，正在硬答" : "悬停词块可看出处"} · 种子 ${seed}`;
   renderCompare();
@@ -1111,7 +1213,7 @@ function isMediocre(v) {
   const ws = Object.values(v.taste);
   const maxTaste = ws.length ? Math.max(...ws) : 0;
   const learned = uniqueReadPages(v.reads);
-  return learned >= 15 && learned < 50 && v.avgRepeat < 3 && maxTaste < 0.35;
+  return learned >= 15 && learned < 50 && v.avgRepeat < 3 && maxTaste < 0.35 && !ORDERS.some(o => orderCheck(o,v));
 }
 function startOrder(orderId) {
   const order = ORDERS.find(o => o.id === orderId);
@@ -1122,7 +1224,7 @@ function startOrder(orderId) {
   if (!v) { toast("先在实验室发布并选中一个版本"); return; }
   const tier = tierOf(v);
   if (servingCards() + tier.cards > S.cards) { toast(`显存不够：${tier.name} 档模型需要 ${tier.cards} 张空闲显卡`); return; }
-  if (!orderCheck(order, v)) { const f = orderFail(order, v); toast(f); log(`订单失败：${order.name}——${f}`); save(); render(); return; }
+  if (!orderCheck(order, v)) { const f = orderFail(order, v); if (isMediocre(v)) rejection(v); else toast(f); log(`订单失败：${order.name}——${f}`); save(); render(); return; }
   S.jobs.push({ orderId, verNo: v.no });
   if (!S.flags.firstOrder) {
     S.flags.firstOrder = true;
@@ -1156,6 +1258,7 @@ function log(msg) {
 let toastTimer = null;
 function toast(msg) {
   const el = document.getElementById("toast");
+  (document.querySelector("dialog[open]:last-of-type") || document.querySelector("dialog[open]") || document.body).append(el);
   el.textContent = msg;
   el.style.opacity = 1;
   clearTimeout(toastTimer);
@@ -1205,6 +1308,112 @@ function initShop(){
   };
   showShelf("常逛");
 }
+const ui = id => document.getElementById(id);
+const axes = [
+  ["obey","服从","#78bafa"],["safety","安全","#6ad1a8"],["sycophancy","讨好","#ff97ad"],
+  ["personality","个性","#ffbd45"],["reasoning","推理","#b19df4"]
+];
+function languageStage(n) {
+  return n === 0 ? "未开口" : n < 6 ? "乱码期" : n < 15 ? "蹦字期" : n < 30 ? "学语期" : n < 50 ? "结巴期" : "流利期";
+}
+function renderProfile() {
+  const v = S.versions.find(x => x.no === S.selVersion) || S;
+  const learned = uniqueReadPages(v.reads);
+  const tier = tierOf(v);
+  const tastes = v === S ? tasteOf(v.reads) : v.taste;
+  const values = alignOf(v);
+  for (const id of ["versions","hire"]) {
+    const select = ui(id);
+    if (select.options.length !== S.versions.length + 1 || select._versions !== S.versions) {
+      select.replaceChildren(new Option("当前仓鼠（可训练）","-1"));
+      for (const model of S.versions) select.add(new Option(model.name, String(model.no)));
+      select._versions = S.versions;
+    }
+    select.value = String(S.selVersion);
+  }
+  ui("grade").textContent = tier.name.toUpperCase() + " · 接单占 " + tier.cards + " 卡";
+  ui("model-params").textContent = paramsOf(v.reads);
+  ui("learned").textContent = learned + " 页";
+  ui("stage").textContent = languageStage(learned);
+  ui("model-avg").textContent = avgRepeat(v.reads).toFixed(1) + " 遍";
+  ui("model-taste").textContent = learned ? tasteText(tastes) : "还没尝过语料";
+  ui("flavors").replaceChildren();
+  for (const [key,share] of Object.entries(tastes).sort((a,b)=>b[1]-a[1])) {
+    const part = document.createElement("span");
+    part.style.width = share*100+"%";
+    part.style.background = colors[SOURCES[key].color];
+    part.title = SOURCES[key].name+" "+Math.round(share*100)+"%";
+    ui("flavors").append(part);
+  }
+  for (const [key] of axes) {
+    const row = ui("axis-"+key);
+    row.style.setProperty("--stat", values[key]+"%");
+    row.lastElementChild.textContent = values[key];
+  }
+  ui("live-stats").textContent = paramsOf(S.reads)+" · "+languageStage(uniqueReadPages(S.reads));
+}
+function renderBusiness() {
+  ui("stock").textContent = "显卡 · 语料 " + S.inventory.length + " 页";
+  ui("wallet").textContent = "余额 " + Math.floor(S.money) + " 块";
+  ui("job-gpus").textContent = "可用 " + idleCards() + " 卡";
+  ui("card-list").textContent = idleCards()+" / "+S.cards+" 张";
+  ui("gross").textContent = "+"+incomePerSec()+" 块";
+  ui("power").textContent = "−"+powerCost().toFixed(1)+" 块";
+  ui("wages").textContent = "−"+(aligning ? ALIGN_COST : 0)+" 块";
+  ui("contracts").replaceChildren();
+  for (const j of S.jobs) {
+    const line = document.createElement("div");
+    line.textContent = (ORDERS.find(o=>o.id===j.orderId)?.name ?? "合同")+" · v"+j.verNo+" · "+jobCards(j)+" 卡";
+    ui("contracts").append(line);
+  }
+}
+function rejection(v) {
+  ui("candidate").textContent = v.name;
+  ui("letter").showModal();
+}
+function setupDesk() {
+  for (const [key,label,color] of axes) {
+    const row = document.createElement("div");
+    row.className = "stat";
+    row.id = "axis-"+key;
+    row.style.setProperty("--fill",color);
+    row.innerHTML = label + '<div class="track"><span></span></div><b></b>';
+    ui("align-stats").append(row);
+  }
+  for (const id of ["versions","hire"]) ui(id).onchange = e => {
+    S.selVersion = Number(e.target.value);
+    clearAnswer();
+    save(); render();
+  };
+  for (const b of document.querySelectorAll("[data-open]")) b.onclick = () => {
+    const dlg = ui(b.dataset.open);
+    dlg.showModal();
+    dlg.scrollTop = 0;
+  };
+  for (const b of document.querySelectorAll("[data-close]")) b.onclick = () => b.closest("dialog").close();
+  for (const dlg of document.querySelectorAll("dialog")) dlg.onclick = e => {
+    if (e.target !== dlg) return;
+    const r = dlg.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
+  };
+  ui("back-to-lab").onclick = () => {
+    ui("letter").close();
+    ui("board").close();
+    S.selVersion = -1;
+    clearAnswer(); save(); render();
+    ui("keyboard").focus();
+  };
+  for (const id of ["keyboard","pet"]) ui(id).onclick = () => clickKeyboard(ui(id));
+  document.addEventListener("keydown", e => {
+    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || document.querySelector("dialog[open]")) return;
+    const onKey = e.target === ui("keyboard") || e.target === ui("pet");
+    if (!onKey && e.target !== document.body && e.target !== document.documentElement) return;
+    if (e.key.length !== 1 && !/^(Key[A-Z]|Digit[0-9]|Numpad[0-9]|Space)$/.test(e.code)) return;
+    e.preventDefault();
+    if (!e.repeat) clickKeyboard(onKey ? e.target : ui("keyboard"));
+  });
+}
+
 function render() {
   const status = document.getElementById("activity");
   status.textContent = training ? "训练中" : aligning ? "对齐中" : S.jobs.length ? "接单中" : "待机中";
@@ -1212,12 +1421,11 @@ function render() {
   document.getElementById("jobs").textContent = S.jobs.length + " / " + ORDERS.length + " 进行中";
   drawRoom(sceneTick);
   document.getElementById("money").textContent = Math.floor(S.money);
-  document.getElementById("income").textContent = Math.round((incomePerSec() - powerCost()) * 10) / 10;
+  document.getElementById("income").textContent = Math.round((incomePerSec() - powerCost() - (aligning ? ALIGN_COST : 0)) * 10) / 10;
   document.getElementById("cards").textContent = S.cards;
   document.getElementById("card-price").textContent = cardPrice();
   document.getElementById("btn-buy-card").disabled = S.money < cardPrice();
-  document.getElementById("card-list").textContent =
-    S.cards ? `训练中可用 ${idleCards()} 张，接单中 ${servingCards()} 张（烧电 ${powerCost().toFixed(1)} 块/秒）` : "还没有显卡。先敲键盘攒钱。";
+  renderBusiness();
 
   /* 语料店 */
   updatePrices();
@@ -1237,9 +1445,7 @@ function render() {
 
   /* 实验室 */
   document.getElementById("model-name").textContent = S.modelName;
-  document.getElementById("model-params").textContent = paramsOf(S.reads);
-  document.getElementById("align-stats").textContent =
-    `服从 ${S.align.obey} · 安全 ${S.align.safety} · 讨好 ${S.align.sycophancy} · 个性 ${S.align.personality} · 推理 ${S.align.reasoning}`;
+  renderProfile();
   document.getElementById("align-status").textContent = aligning
     ? `${COURSES[aligning.course].name}中：剩 ${aligning.left} 秒，人件费 ${ALIGN_COST} 块/秒`
     : `每次 +25 / 个性 -10 · 人件费 ${ALIGN_COST} 块/秒`;
@@ -1248,8 +1454,6 @@ function render() {
     b.textContent = aligning && aligning.course === c ? `■ ${COURSES[c].name}` : COURSES[c].name;
     b.disabled = aligning ? aligning.course !== c : (totalReads(S.reads) === 0 || S.money < ALIGN_COST || S.align[c] >= 100);
   }
-  document.getElementById("model-taste").textContent = tasteText(tasteOf(S.reads));
-  document.getElementById("model-avg").textContent = avgRepeat(S.reads).toFixed(1);
   const prog = document.querySelector("#train-progress > div");
   const babble = document.getElementById("train-babble");
   if (training) {
@@ -1279,20 +1483,6 @@ function render() {
   document.getElementById("btn-publish").disabled = totalReads(S.reads) === 0;
 
   /* 版本 */
-  const vbox = document.getElementById("versions");
-  vbox.innerHTML = "";
-  const cur = document.createElement("button");
-  cur.className = "ver-pill" + (S.selVersion === -1 ? " sel" : "");
-  cur.textContent = "当前仓鼠";
-  cur.addEventListener("click", () => { S.selVersion = -1; save(); render(); });
-  vbox.appendChild(cur);
-  for (const v of S.versions) {
-    const el = document.createElement("button");
-    el.className = "ver-pill" + (S.selVersion === v.no ? " sel" : "");
-    el.textContent = v.name;
-    el.addEventListener("click", () => { S.selVersion = v.no; save(); render(); });
-    vbox.appendChild(el);
-  }
   for (const side of ["a", "b"]) {
     const sel = document.getElementById("cmp-" + side);
     const prev = sel.value;
@@ -1307,7 +1497,17 @@ function render() {
   }
 
   /* 订单 */
+  renderOrders();
+  document.getElementById("log").innerHTML =
+    S.log.map(l => `<div><span class="t">»</span>${escapeHtml(l)}</div>`).join("");
+}
+function renderOrders() {
   const obox = document.getElementById("orders");
+  // 收入每秒更新，保持订单按钮焦点和滚动位置。
+  const state = JSON.stringify([S.selVersion, S.cards, S.jobs]);
+  if (obox.dataset.state === state && obox._versions === S.versions) return;
+  obox.dataset.state = state;
+  obox._versions = S.versions;
   obox.innerHTML = "";
   const selV = S.versions.find(x => x.no === S.selVersion);
   if (selV && isMediocre(selV)) {
@@ -1317,13 +1517,14 @@ function render() {
     obox.appendChild(banner);
   }
   for (const o of ORDERS) {
-    const active = S.jobs.some(j => j.orderId === o.id);
+    const active = S.jobs.find(j => j.orderId === o.id);
+    const owner = active ? S.versions.find(v => v.no === active.verNo) : selV;
     const div = document.createElement("div");
     div.className = active ? "order active" : "order";
-    div.innerHTML = `<i>${icon(({moba:"game",otome:"heart",rhythm:"music",weird:"weird",moderation:"clip"})[o.id] || "headset")}</i><div class="title">${o.name} <span class="reward">+${o.pay} 块/秒</span></div>
+    div.innerHTML = `<i>${icon(({moba:"game",otome:"heart",rhythm:"music",weird:"weird",moderation:"clip"})[o.id] || "headset")}</i><div class="title">${o.name} <span class="reward">+${o.pay * (owner ? tierOf(owner).mult : 1)} 块/秒</span></div>
       <div class="desc">${o.desc}</div>`;
     const btn = document.createElement("button");
-    if (active) { btn.textContent = "停止合作"; btn.addEventListener("click", () => stopOrder(o.id)); }
+    if (active) { btn.textContent = `停止合作 · v${active.verNo}`; btn.addEventListener("click", () => stopOrder(o.id)); }
     else {
       const t = selV ? tierOf(selV) : null;
       btn.textContent = t ? `接单（占 ${t.cards} 卡）` : "用选中版本接单";
@@ -1334,9 +1535,7 @@ function render() {
     obox.appendChild(div);
   }
 
-  /* 日志 */
-  document.getElementById("log").innerHTML =
-    S.log.map(l => `<div><span class="t">»</span>${escapeHtml(l)}</div>`).join("");
+
 }
 
 /* ================= 存档导入导出 ================= */
@@ -1431,8 +1630,7 @@ function init() {
   };
   input.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) askModel(false); };
 
-  document.getElementById("keyboard").addEventListener("click", clickKeyboard);
-  document.getElementById("keyboard").addEventListener("keydown", e => { if(e.key==="Tab" || e.metaKey || e.ctrlKey || e.altKey) return; e.preventDefault(); clickKeyboard(); });
+  setupDesk();
   document.getElementById("btn-buy-card").addEventListener("click", buyCard);
   document.getElementById("btn-train").addEventListener("click", () => {
     if (training) {

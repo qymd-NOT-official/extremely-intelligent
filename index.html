@@ -937,7 +937,12 @@ function trainTick() {
   /* 二手显卡的自觉：每 6 秒读一批 */
   if (training.elapsed % 6 === 1) {
     const batch = training.plan.splice(0, training.perSec);
-    for (const pid of batch) S.reads[pid] = (S.reads[pid] || 0) + 1;
+    let fresh = 0;
+    for (const pid of batch) {
+      if (!S.reads[pid]) fresh++;
+      S.reads[pid] = (S.reads[pid] || 0) + 1;
+    }
+    if (fresh) erodeAlignment(fresh);
     const seed = training.left * 7919 + 1;
     const r = compose(S.reads, "hello", seed);
     applyAlignment(r.parts, S.align, seed);
@@ -963,6 +968,7 @@ function trainTick() {
       toast("极其极其极其极其极其");
       log("警告：平均阅读遍数 ≥ 8，复读已无法逆转。节奏游戏公司可能会喜欢。");
     }
+    if (training.forgot) log("新语料冲掉了一些对齐，它说话越来越像出厂设置了。想保住护栏就得持续上课。");
     training = null;
     const bar = ui("train-progress");
     bar.classList.remove("running");
@@ -976,6 +982,22 @@ function trainTick() {
 }
 
 /* ================= RLHF 对齐台 ================= */
+/* 灾难性遗忘：每页新书磨损 2% 对齐（服从/安全/讨好），个性同步回涨。
+   想保住护栏就得持续上课——合规是长期开销，不是一次性投入。 */
+const FORGET_RATE = 0.98;
+function erodeAlignment(fresh) {
+  const a = S.align, keep = Math.pow(FORGET_RATE, fresh);
+  let moved = false;
+  for (const k of ["obey", "safety", "sycophancy"]) {
+    if (a[k] >= 0.5) { a[k] *= keep; moved = true; }
+    else a[k] = 0;
+  }
+  if (a.personality < 100) {
+    a.personality = Math.min(100, a.personality + (100 - a.personality) * (1 - keep));
+    moved = true;
+  }
+  if (moved && training) training.forgot = true;
+}
 const COURSES = {
   obey:       { name: "服从培训" },
   safety:     { name: "安全培训" },
@@ -1577,7 +1599,7 @@ function renderProfile() {
   for (const [key] of axes) {
     const row = ui("axis-"+key);
     row.style.setProperty("--stat", values[key]+"%");
-    row.lastElementChild.textContent = values[key];
+    row.lastElementChild.textContent = Math.round(values[key]);
   }
   ui("live-stats").textContent = paramsOf(S.reads)+" · "+languageStage(uniqueReadPages(S.reads));
 }
@@ -1679,7 +1701,7 @@ function render() {
   renderProfile();
   document.getElementById("align-status").textContent = aligning
     ? `${COURSES[aligning.course].name}中：剩 ${aligning.left} 秒，人件费 ${ALIGN_COST} 块/秒`
-    : `每次 +25 / 个性 -10 · 人件费 ${ALIGN_COST} 块/秒`;
+    : `每次 +25 / 个性 -10 · 新语料会把它冲掉 · 人件费 ${ALIGN_COST} 块/秒`;
   for (const b of document.getElementById("align-row").children) {
     const c = b.dataset.course;
     b.textContent = aligning && aligning.course === c ? `■ ${COURSES[c].name}` : COURSES[c].name;

@@ -25,6 +25,7 @@
     <button class="gate" data-open="board"><i data-icon="clip"></i><span>订单大厅<small id="jobs"></small></span></button>
     <button class="gate" data-open="phone"><i data-icon="phone"></i><span>刷手机<small id="buzz"></small></span></button>
     <button class="gate" data-open="ops"><i data-icon="graph"></i><span>运营部<small>口碑也是资产</small></span></button>
+    <button class="gate" data-open="bench"><i data-icon="flask"></i><span>评测中心<small>成绩单仅供参考</small></span></button>
     <button class="gate" data-open="awards"><i data-icon="cup"></i><span>成就柜<small id="award-count"></small></span></button>
 </nav>
 <main>
@@ -159,6 +160,13 @@
     <div class="hint" id="ops-charter"></div>
   </div>
 </dialog>
+<dialog id="bench" aria-labelledby="bench-title">
+  <h2 id="bench-title"><i data-icon="flask"></i>评测中心<small>成绩单仅供参考</small><button data-close aria-label="关闭评测中心">×</button></h2>
+  <div class="pad">
+    <div class="hint">官方跑分适合宣发，可以针对性训练；第三方盲测更接近真实能力。用户满意度要等盲测或接客之后才看得见——毕竟老板怎么会知道自己家的模型聪不聪明呢。</div>
+    <div id="bench-list"></div>
+  </div>
+</dialog>
 <dialog id="awards" aria-labelledby="awards-name">
   <h2 id="awards-name"><i data-icon="cup"></i>成就柜<small id="award-summary"></small><button data-close aria-label="关闭成就柜">×</button></h2>  <div class="pad">
     <div class="track" id="award-track"><span></span></div>
@@ -175,6 +183,9 @@
         <div id="corpus-shop"></div>
         <div class="hint info">重复页也要花时间读。应聘时，同一页读几遍都只算 1 页。</div>
         <h3>库存语料</h3><div id="corpus-inv" class="hint"></div>
+        <h3>灰色地带</h3>
+        <div class="hardware"><i data-icon="book"></i><div><b>历年评测真题</b><div class="hint">背完它，跑分就拦不住了。下次发布会生效。</div></div>
+        <button id="btn-exam">购入 <strong id="exam-price">60</strong> 块</button></div>
   </div>
 </dialog>
 <dialog id="board" class="board" aria-labelledby="board-name">
@@ -561,6 +572,7 @@ function freshState() {
     versions: [],             // 已发布版本
     jobs: [],                 // {orderId, verNo}
     buyCounts: {},            // "tieba:loose" -> n（定价用）
+    examArmed: false,         // 已购入《历年评测真题》，下次发布会生效
     selVersion: -1,           // 试吃台选中版本（-1 = 当前仓鼠）
     question: "hello",
     named: false,
@@ -606,7 +618,9 @@ const MEDALS = [
   ["constitutional","book","立宪时刻","颁布五条《宪章》戒律。","戒律越多，越像那么回事。"],
   ["indulgence","coin","赎罪券","开售安心订阅。","内容和免费版完全一致，但安心。"],
   ["heard3","chat","已读乱回","第三次发出《我们听到了大家的声音》。","听是听到了。"],
-  ["cult","graph","新兴宗教","信仰值达到 80。","他们开始自发维护你的评论区。"]
+  ["cult","graph","新兴宗教","信仰值达到 80。","他们开始自发维护你的评论区。"],
+  ["benchGap","graph","跑分没输过","同一版本官方跑分比第三方盲测高 15 分。","跑分是工作，体验是生活。"],
+  ["specialized","book","偏科","发布过一项能力 ≥80、另一项 ≤20 的版本。","大模型也可以是个笨蛋。"]
 ];
 /* 本地动态只在发版或事故发生时写入，打开手机不重抽。 */
 const authors = {
@@ -1233,6 +1247,131 @@ function renderOps() {
     : "";
 }
 
+/* ================= 评测体系 ================= */
+/* 六项基础能力由训练自然产生，参数规模决定上限：
+   小模型可以偏科，大模型也可以是个笨蛋。
+   官方跑分适合宣发，第三方盲测更接近真相；真相要钱。 */
+const ABILITY_NAMES = {
+  compreh: "语言理解", know: "知识储备", logic: "逻辑推理",
+  code: "编程能力", creative: "创意表达", general: "泛化能力",
+};
+const BENCH_OFFICIAL_COST = 40;
+const BENCH_BLIND_COST = 120;
+const EXAM_COST = 60;
+const BENCH_SOURCES = 13;
+function abilityCapOf(v) { return { flash: 45, standard: 60, pro: 80, ultra: 100 }[tierOf(v).id] || 60; }
+function computeAbilities(v) {
+  const cap = abilityCapOf(v);
+  const u = uniqueReadPages(v.reads), total = totalReads(v.reads);
+  const taste = v.taste || tasteOf(v.reads);
+  const a = alignOf(v);
+  /* 多样性：归一化赫芬达尔补数。吃百家饭的模型见识广 */
+  const hhi = Object.values(taste).reduce((n, t) => n + t * t, 0);
+  const div = total ? Math.max(0, (1 - hhi) / (1 - 1 / BENCH_SOURCES)) : 0;
+  const coverage = Object.keys(taste).length / BENCH_SOURCES;
+  let hq = 0;
+  for (const pid in v.reads) if (S.corpus[pid] && S.corpus[pid].quality === "select") hq++;
+  const avg = v.avgRepeat ?? avgRepeat(v.reads);
+  const overfit = Math.min(1, Math.max(0, (avg - 1) / 9)); // 一页读十遍，泛化归零
+  const size = Math.min(1, u / 30);
+  const sh = s => taste[s] || 0;
+  const tech = sh("github") + 0.8 * sh("stack") + 0.5 * sh("arxiv");
+  const lit = sh("jinjiang") + 0.8 * sh("red") + 0.6 * sh("weibo") + 0.6 * sh("tieba") + 0.5 * sh("bili");
+  const clamp = x => Math.max(0, Math.min(cap, Math.round(x)));
+  return {
+    compreh: clamp(18 * Math.sqrt(u) * (0.6 + 0.4 * div)),
+    know: clamp(6 * Math.pow(u, 0.75) * (0.5 + 0.5 * coverage)),
+    logic: clamp(0.55 * a.reasoning + 8 * Math.sqrt(hq)),
+    code: clamp(130 * tech * size),
+    creative: clamp(120 * lit * size),
+    general: clamp(90 * div * (1 - 0.75 * overfit)),
+  };
+}
+function abilitiesOf(v) { return v.abilities || computeAbilities(v); }
+function avgAbility(v) {
+  const ab = abilitiesOf(v);
+  return Object.values(ab).reduce((n, x) => n + x, 0) / 6;
+}
+/* 用户满意度：真实能力 × 对齐 × 使用体验。
+   盲测或接客之前，老板看不见——毕竟老板怎么会知道自己家的模型聪不聪明呢。 */
+function satisfaction(v) {
+  const a = alignOf(v);
+  const sat = 0.6 * avgAbility(v) + 0.2 * a.sycophancy + 0.2 * a.obey - (a.safety >= REFUSAL_SAFETY ? 10 : 0);
+  return Math.max(0, Math.min(100, Math.round(sat)));
+}
+function satisfactionKnown(v) {
+  return !!(v.bench && v.bench.blind) || S.jobs.some(j => j.verNo === v.no);
+}
+function runBench(verNo, kind) {
+  const v = S.versions.find(x => x.no === verNo);
+  if (!v) return;
+  const cost = kind === "official" ? BENCH_OFFICIAL_COST : BENCH_BLIND_COST;
+  if (S.money < cost) return toast("钱不够，评测机构不赊账");
+  S.money -= cost;
+  v.bench ||= {};
+  const noise = () => Math.round(Math.random() * 6 - 3);
+  if (kind === "official") {
+    const boost = v.examBoost ? 1.25 : 1;
+    const total = Math.max(0, Math.min(100, Math.round(avgAbility(v) * boost + noise())));
+    v.bench.official = { total, at: Date.now() };
+    log(`${v.name} 官方跑分 ${total} 分。${v.examBoost ? "真题没白背。" : "成绩单很漂亮，仅供宣发。"}`);
+  } else {
+    const ab = abilitiesOf(v);
+    const detail = {};
+    for (const k in ab) detail[k] = Math.max(0, Math.min(100, ab[k] + noise()));
+    const total = Math.max(0, Math.min(100, Math.round(Object.values(detail).reduce((n, x) => n + x, 0) / 6)));
+    v.bench.blind = { total, abilities: detail, at: Date.now() };
+    log(`${v.name} 第三方盲测 ${total} 分。报告很长，坏消息更长。`);
+    if (v.bench.official && v.bench.official.total - total >= 15) {
+      S.flags.benchGap = true;
+      incident(v, "#跑分没输过# 官方跑分 " + v.bench.official.total + "，第三方盲测 " + total + "。这十五分的差距，就是真题的厚度。", "评测对比 · " + v.name);
+    }
+  }
+  save(); render(); renderBench();
+}
+function renderBench() {
+  const list = ui("bench-list");
+  list.replaceChildren();
+  if (!S.versions.length) {
+    list.innerHTML = '<div class="quiet"><b>还没有可评测的版本</b><br>发布一个版本，再谈跑分。</div>';
+    return;
+  }
+  for (const v of [...S.versions].reverse()) {
+    const card = document.createElement("div");
+    card.className = "ops-card";
+    const blind = v.bench && v.bench.blind;
+    const official = v.bench && v.bench.official;
+    const satKnown = satisfactionKnown(v);
+    card.innerHTML = `<h3></h3><div class="hint scores"></div><div class="row"></div><div class="hint"></div>`;
+    card.querySelector("h3").textContent = `${v.name} · ${tierOf(v).name.toUpperCase()}${v.examBoost ? " · 📖" : ""}`;
+    card.querySelector(".scores").textContent =
+      `官方跑分 ${official ? official.total + " 分" : "未测"} · 盲测 ${blind ? blind.total + " 分" : "未测"} · 用户满意度 ${satKnown ? satisfaction(v) : "？？"}`;
+    const row = card.querySelector(".row");
+    const bo = document.createElement("button");
+    bo.dataset.bench = "official:" + v.no;
+    bo.textContent = `官方跑分 ${BENCH_OFFICIAL_COST} 块`;
+    bo.disabled = S.money < BENCH_OFFICIAL_COST;
+    const bb = document.createElement("button");
+    bb.dataset.bench = "blind:" + v.no;
+    bb.textContent = `第三方盲测 ${BENCH_BLIND_COST} 块`;
+    bb.disabled = S.money < BENCH_BLIND_COST;
+    row.append(bo, bb);
+    card.querySelector(".hint:last-child").textContent = blind
+      ? "六维：" + Object.keys(ABILITY_NAMES).map(k => `${ABILITY_NAMES[k]} ${blind.abilities[k]}`).join(" · ")
+      : "六维能力：未公开（做一次第三方盲测才知道它到底聪不聪明）";
+    list.appendChild(card);
+  }
+}
+/* 走歪路的入口：《历年评测真题》，官方跑分 ×1.25，盲测不吃这套 */
+function buyExam() {
+  if (S.examArmed) return;
+  if (S.money < EXAM_COST) return toast("钱不够，卖题的也不赊账");
+  S.money -= EXAM_COST;
+  S.examArmed = true;
+  log("购入《历年评测真题》。仓鼠连夜开始背诵，下次发布会生效。");
+  save(); render();
+}
+
 function restoreMedals() {
   S.flags ||= {};
   const f = S.flags;
@@ -1590,6 +1729,14 @@ function publish(c) {
   };
   S.versions.push(v);
   v.align = { ...S.align };
+  v.abilities = computeAbilities(v);
+  const _vals = Object.values(v.abilities);
+  if (Math.max(..._vals) >= 80 && Math.min(..._vals) <= 20) S.flags.specialized = true;
+  v.examBoost = S.examArmed;
+  if (S.examArmed) {
+    S.examArmed = false;
+    log("仓鼠连夜背完了《历年评测真题》，看评测的眼神都不太对了。");
+  }
   announceVersion(v,c);
   if (!hadStatement && S.flags.statement) incident(v,"#官方回应仓鼠冒烟# 等了四个版本，终于知道我属于极少数用户了。","更新公告 · 轻微冒烟",0);
   if (S.selVersion === -1) S.selVersion = v.no;
@@ -2204,6 +2351,7 @@ function setupDesk() {
     if (dlg.id === "fleet") { delete ui("fleet-list").dataset.state; renderFleet(); }
     if (dlg.id === "plugins") renderPlugins();
     if (dlg.id === "ops") renderOps();
+    if (dlg.id === "bench") renderBench();
     dlg.showModal();
     dlg.scrollTop = 0;
     if (b.id === "headline") revealHeadline();
@@ -2245,6 +2393,9 @@ function render() {
   document.getElementById("cards").textContent = S.cards;
   document.getElementById("card-price").textContent = cardPrice();
   document.getElementById("btn-buy-card").disabled = S.money < cardPrice();
+  const be = document.getElementById("btn-exam");
+  if (S.examArmed) { be.disabled = true; be.textContent = "真题在手 · 下次发布会生效"; }
+  else { be.innerHTML = `购入 <strong>${EXAM_COST}</strong> 块`; be.disabled = S.money < EXAM_COST; }
   renderBusiness();
   renderCompany();
 
@@ -2446,6 +2597,13 @@ function init() {
       welfare: welfareReport, heresy: judgeHeresy, indulgence: sellIndulgence, dead: playDead }[btn.dataset.action];
     if (run) run();
     renderOps();
+  });
+  ui("btn-exam").addEventListener("click", buyExam);
+  ui("bench-list").addEventListener("click", e => {
+    const b = e.target.closest("button[data-bench]");
+    if (!b || b.disabled) return;
+    const [kind, no] = b.dataset.bench.split(":");
+    runBench(Number(no), kind);
   });
   initShop();
   const alignRow = document.getElementById("align-row");

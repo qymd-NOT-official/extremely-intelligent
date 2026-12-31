@@ -165,6 +165,7 @@ dialog .pad{padding-bottom:19px}
 button.gate[data-open=phone]{background:#d7c4fb}
 button.gate[data-open=plugins]{background:#c9e8b8}
 button.gate[data-open=ops]{background:#f7c8d8}
+button.gate[data-open=bench]{background:#cfe3ff}
 .ops-card{border:2px solid var(--ink);border-radius:8px;padding:8px 10px;margin:0 0 8px;background:#fff}
 .ops-card h3{margin:0 0 4px;font-size:14px}
 .ops-card .hint{margin:2px 0 6px}

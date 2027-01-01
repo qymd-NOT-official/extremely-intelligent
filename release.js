@@ -66,7 +66,7 @@ function announceVersion(v,c) {
   if (S.flags.teasers>=3) S.flags.notYet = true;
   if (c.open || c.live) welcomeUsers(v);
   else postNews([{site:"zhihu",author:1,no:v.no,text:"请问在哪里可以用到贵司刚发布的模型？目前只找到了三篇技术报告和一段采访。",why:"发布会 · 尚未部署"}]);
-  postNews([{site:"weibo",official:true,no:v.no,text:c.copy,why:"发布会 · "+c.title}, ...scoreBuzz(v,c.scores), ...launchDebate(v)]);
+  postNews([{site:"weibo",official:true,no:v.no,text:c.copy,why:"发布会 · "+c.title}, ...scoreBuzz(v,c.scores), ...launchVoices(v), ...launchDebate(v)]);
   log(c.title+" · "+serviceState(v));
 }
 function welcomeUsers(v) {
@@ -86,6 +86,7 @@ function togglePublic(v) {
     welcomeUsers(v);
     incident(v,v.retired?"你们居然把它放回来了。先别庆祝，快导出聊天记录。":"居然真能用。我还以为「即将推出」是模型的全名。","公共服务上线 · v"+v.no,0);
   }
+  postNews([serviceVoice(v)]);
   log(v.name+" · "+serviceState(v)+"。企业合同不变。");
   save(); render();
 }

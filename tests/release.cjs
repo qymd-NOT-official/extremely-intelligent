@@ -1,6 +1,22 @@
 // 在仓库根目录运行 node tests/release.cjs。隔离游戏状态，不读写浏览器存档。
 const assert=require('assert'),fs=require('fs'),s=fs.readFileSync('index.html','utf8');
-new Function("assert",fs.readFileSync("guide.js","utf8")+fs.readFileSync('benchmark.js','utf8')+fs.readFileSync('release.js','utf8')+fs.readFileSync('desk.js','utf8')+s.slice(s.indexOf('const SOURCES ='),s.lastIndexOf('init();'))+`
+// 使用与浏览器一致的脚本顺序和共享作用域，跳过画布与实际启动。
+const vm=require('node:vm');
+const context=vm.createContext({assert,console});
+const scripts=[...s.matchAll(/<script\s+src="([^"]+)"([^>]*)><\/script>/g)];
+assert(scripts.length && scripts.at(-1)[1]==="ui/start.js");
+const paths=scripts.map(([,filename])=>filename);
+assert.equal(new Set(paths).size,paths.length,"脚本不能重复加载");
+for (const dir of ["data","game","ui"]) {
+  for (const file of fs.readdirSync(dir).filter(name=>name.endsWith(".js"))) {
+    assert(paths.includes(dir+"/"+file), "首页未加载 "+dir+"/"+file);
+  }
+}
+for(const [,filename,attrs] of scripts) {
+  const script=new vm.Script(fs.readFileSync(filename,"utf8"),{filename});
+  if (!attrs.includes("data-browser")) script.runInContext(context);
+}
+vm.runInContext(`
 const nodes={},document={getElementById(id){return nodes[id]??={dataset:{},classList:{toggle(){}},firstElementChild:{style:{}},showModal(){}}},querySelectorAll(){return []}},icon=()=>"",storage=new Map(),localStorage={setItem(k,v){storage.set(k,v)},getItem(k){return storage.get(k)??null}},confirm=()=>true;
 render=()=>{};renderCompany=()=>{};toast=()=>{};alignTick=()=>{};
 S=freshState();restorePhone();restoreMedals();S.cards=2;S.money=100;S.reads={1:30};S.corpus={1:{source:'tieba',quality:'loose'}};
@@ -86,6 +102,49 @@ load();assert.equal(S.money,0);assert.equal(S.versions.length,0);
 assert.equal(S.named,false);assert.equal(S.jobs.length,0);assert(!S.flags.firstOrder);
 assert.equal(storage.get('other'),'untouched');
 S.money=2;save();load();assert.equal(S.money,2);
+// 同一账号跨发布会接梗。老动态和官方公告不能冒名。
+S=freshState();restorePhone();
+const first={no:1,pitch:1,tested:false}, next={...first,no:2};
+postNews(launchVoices(first));
+assert.deepEqual(S.feed.map(voiceId),["nova","atlas"]);
+assert.equal(launchVoices(next)[0].turn,1);
+assert.equal(voiceId({site:"red",author:2}),"red-2");
+assert.equal(voiceId({site:"red",official:true}),null);
+assert.equal(voiceId({site:"red",voice:"__proto__"}),"red-1");
+save();load();restorePhone();
+assert.deepEqual(S.feed.map(voiceId),["nova","atlas"]);
+assert.equal(launchVoices(next)[0].turn,1);
+const online={...next,tested:true,license:"open",align:{safety:80}};
+assert.deepEqual(launchVoices(online).map(voiceId),["proxy","bow"]);
+postNews([serviceVoice(online)]);
+assert(serviceVoice({...online,live:true,retired:true}).text.includes("快递"));
+assert.equal(statementVoice().voice,"level");
+assert.equal(S.money,0);
+const legacy={site:"red",no:1,author:2,text:"早期动态"};
+const originalMetrics=reactions(legacy);
+const gitPost=launchVoices({...online,license:"closed"})[0];
+postNews([gitPost]);
+const counts=reactions(gitPost);
+assert(counts.replies[0]>counts.likes);
+S.ops.faith=100;
+assert.deepEqual(reactions(legacy),originalMetrics);
+assert.deepEqual(reactions(gitPost),counts);
+const copy=S.feed.slice(),sorted=byPopularity(S.feed);
+assert.deepEqual(copy,S.feed);
+assert(sorted.every((p,i)=>!i||reactions(p).heat<=reactions(sorted[i-1]).heat));
+save();load();restorePhone();assert.deepEqual(reactions(S.feed[0]),counts);
+console.log("OK circle / history / event continuity");
+S=freshState();S.log=["旧档记录"];
+lastAsk=null;
+remember(S.reads,{parts:[{pos:"answer",text:"你好"}]},42);
+assert.equal(recent.get(S.reads).seed,42);
+assert.equal(lastAsk,null);
+log("你好",2);log("收到来信",3);save();load();
+assert.deepEqual(S.log,["收到来信","你好","旧档记录"]);
+assert.deepEqual(S.logMeta.map(m=>m.kind),[3,2]);
+for(let i=0;i<61;i++)log("新消息",1);
+assert.equal(S.log.length,60);assert.equal(S.logMeta.length,60);
+console.log("OK terminal / first question / legacy log");
 console.log('OK restart / stale tab / blocked storage / new save');
 console.log('OK release / cards / offline / old saves / 6 pitches');
-`)(assert)
+`,context,{filename:"release-scenarios.js"});

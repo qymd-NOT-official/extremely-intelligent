@@ -33,7 +33,7 @@ function shoppingTip() {
   if (!S.cards && !S.inventory.length) return "先买二手显卡，再到「常逛」买一包贴吧散装。教材直通多人游戏工作室。";
   if (!S.cards) return "教材有了，再买一张二手显卡。";
   if (!S.inventory.length) return "在「常逛」买一包贴吧散装。第一份工作需要一点攻击性。";
-  return "设备和教材已齐。关掉商店，回实验室点「开始训练」。";
+  return "设备和教材已齐。关掉商店，回终端点「开始训练」。";
 }
 function renderGuide() {
   const on=S.guide===true;
@@ -52,13 +52,14 @@ function renderGuide() {
   ui("next").dataset.target=target;
   set("shop-coach",step<=2 || (step===3 && !totalReads(S.reads))?shoppingTip():step===5?tip:"散装便宜但有重复页。精选贵，十页都是新内容。");
   set("launch-coach","第一份合同可以不跑分。闭源选「即将推出」，把显卡留给甲方。");
-  set("board-coach",step===5?tip:step===6?"签约成功！关掉大厅，在机房账本核对收入和电费。":"先在实验室发布合适的版本。岗位要求全部打勾才算通过。");
+  set("board-coach",step===5?tip:step===6?"签约成功！关掉大厅，在机房账本核对收入和电费。":"先在终端发布合适的版本。岗位要求全部打勾才算通过。");
 }
 function initGuide() {
   function toggle(on) {
     S.guide=on;
     ui("handbook").close();
     renderGuide(); save();
+    if(on) openWindow("lab");
   }
   ui("skip").onclick=()=>toggle(false);
   ui("guide-toggle").onclick=()=>toggle(!S.guide);
@@ -66,6 +67,7 @@ function initGuide() {
     const el=document.querySelector(ui("next").dataset.target);
     if (el.dataset.open) return el.click();
     if (el.matches(".ledger")) toggle(false);
+    openWindow(el.closest("dialog").id);
     el.scrollIntoView({block:"center"});
     el.focus({preventScroll:true});
   };
